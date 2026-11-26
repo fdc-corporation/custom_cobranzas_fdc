@@ -14,7 +14,7 @@ class CobranzaSettings(models.TransientModel):
     _name = "fdc.cobranza.settings"
     _description = "Configuración general de cobranzas"
 
-    company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company)
+    company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company, string="Compañía")
     collection_user_id = fields.Many2one("res.users", string="Responsable predeterminado")
     reminder_days = fields.Integer(string="Días de aviso interno")
     reminders_enabled = fields.Boolean(string="Activar recordatorios internos")

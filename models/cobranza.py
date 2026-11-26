@@ -9,8 +9,8 @@ class CobranzaStage(models.Model):
     _description = "Etapa de cobranza"
     _order = "sequence, id"
 
-    name = fields.Char(required=True, translate=True)
-    sequence = fields.Integer(default=10)
+    name = fields.Char(required=True, translate=True, string="Referencia")
+    sequence = fields.Integer(default=10, string="Secuencia")
 
 
 class Cobranza(models.Model):
@@ -24,52 +24,52 @@ class Cobranza(models.Model):
     _one_current = models.UniqueIndex("(move_id) WHERE is_current")
     _one_child = models.UniqueIndex("(parent_id) WHERE parent_id IS NOT NULL")
 
-    name = fields.Char(required=True, readonly=True, default="/", copy=False)
-    move_id = fields.Many2one("account.move", required=True, ondelete="restrict", check_company=True, index=True)
-    company_id = fields.Many2one(related="move_id.company_id", store=True, index=True)
-    partner_id = fields.Many2one(related="move_id.partner_id", store=True)
-    currency_id = fields.Many2one(related="move_id.currency_id", store=True)
-    invoice_user_id = fields.Many2one(related="move_id.invoice_user_id")
+    name = fields.Char(required=True, readonly=True, default="/", copy=False, string="Referencia")
+    move_id = fields.Many2one("account.move", required=True, ondelete="restrict", check_company=True, index=True, string="Factura")
+    company_id = fields.Many2one(related="move_id.company_id", store=True, index=True, string="Compañía")
+    partner_id = fields.Many2one(related="move_id.partner_id", store=True, string="Cliente")
+    currency_id = fields.Many2one(related="move_id.currency_id", store=True, string="Moneda")
+    invoice_user_id = fields.Many2one(related="move_id.invoice_user_id", string="Vendedor")
     user_id = fields.Many2one("res.users", string="Responsable", index=True, tracking=True)
-    invoice_date = fields.Date(related="move_id.invoice_date")
-    invoice_date_due = fields.Date(related="move_id.invoice_date_due", store=True)
-    payment_state = fields.Selection(related="move_id.payment_state")
-    stage_id = fields.Many2one("fdc.cobranza.stage", required=True, tracking=True, group_expand="_expand_stages")
-    active = fields.Boolean(default=True)
-    is_current = fields.Boolean(default=True, index=True)
-    is_closed = fields.Boolean()
-    is_overdue = fields.Boolean(index=True)
-    is_reversed = fields.Boolean()
-    days_overdue = fields.Integer()
-    closed_date = fields.Datetime()
-    payment_date = fields.Date()
-    reversal_date = fields.Date()
+    invoice_date = fields.Date(related="move_id.invoice_date", string="Fecha de emisión")
+    invoice_date_due = fields.Date(related="move_id.invoice_date_due", store=True, string="Vencimiento")
+    payment_state = fields.Selection(related="move_id.payment_state", string="Estado del pago")
+    stage_id = fields.Many2one("fdc.cobranza.stage", required=True, tracking=True, group_expand="_expand_stages", string="Etapa")
+    active = fields.Boolean(default=True, string="Activo")
+    is_current = fields.Boolean(default=True, index=True, string="Vigente")
+    is_closed = fields.Boolean(string="Cerrada")
+    is_overdue = fields.Boolean(index=True, string="Vencida")
+    is_reversed = fields.Boolean(string="Revertida")
+    days_overdue = fields.Integer(string="Días de atraso")
+    closed_date = fields.Datetime(string="Fecha de cierre")
+    payment_date = fields.Date(string="Fecha de cancelación")
+    reversal_date = fields.Date(string="Fecha de reversión")
     credit_note_ids = fields.Many2many("account.move", string="Notas de crédito")
     close_reason = fields.Selection([
         ("paid", "Pago total"), ("adjusted", "Cancelación por ajustes"), ("mixed", "Cancelación mixta"),
         ("transfer", "Traslado"), ("reversed", "Reversión"),
-    ])
+    ], string="Motivo de cierre")
     generation_reason = fields.Selection([
         ("edi", "Aceptación electrónica"), ("transfer", "Traslado de saldo vencido"),
-    ], required=True)
-    generation_date = fields.Datetime(default=fields.Datetime.now, required=True)
-    collection_type = fields.Selection([("original", "Original"), ("derived", "Derivada")], required=True)
-    parent_id = fields.Many2one("fdc.cobranza", ondelete="restrict", check_company=True)
-    root_id = fields.Many2one("fdc.cobranza", ondelete="restrict", check_company=True)
-    child_ids = fields.One2many("fdc.cobranza", "parent_id")
-    invoice_amount_total = fields.Monetary(related="move_id.amount_total", aggregator=False)
-    invoice_amount_residual = fields.Monetary(related="move_id.amount_residual", aggregator=False)
-    amount_initial = fields.Monetary(aggregator=False)
-    amount_paid = fields.Monetary(aggregator=False)
-    amount_residual = fields.Monetary(aggregator=False)
-    amount_operational = fields.Monetary(compute="_compute_operational", store=True)
-    amount_transferred = fields.Monetary(aggregator=False)
-    amount_adjusted = fields.Monetary(aggregator=False)
-    payment_percentage = fields.Float(compute="_compute_operational", store=True)
-    payment_snapshot = fields.Json(copy=False)
-    reminder_history = fields.Json(copy=False)
-    missing_application_ids = fields.Json(copy=False)
-    needs_regularization = fields.Boolean(index=True)
+    ], required=True, string="Motivo de generación")
+    generation_date = fields.Datetime(default=fields.Datetime.now, required=True, string="Fecha de generación")
+    collection_type = fields.Selection([("original", "Original"), ("derived", "Derivada")], required=True, string="Tipo de cobranza")
+    parent_id = fields.Many2one("fdc.cobranza", ondelete="restrict", check_company=True, string="Cobranza anterior")
+    root_id = fields.Many2one("fdc.cobranza", ondelete="restrict", check_company=True, string="Cobranza original")
+    child_ids = fields.One2many("fdc.cobranza", "parent_id", string="Cobranzas derivadas")
+    invoice_amount_total = fields.Monetary(related="move_id.amount_total", aggregator=False, string="Total de la factura")
+    invoice_amount_residual = fields.Monetary(related="move_id.amount_residual", aggregator=False, string="Saldo de la factura")
+    amount_initial = fields.Monetary(aggregator=False, string="Importe inicial")
+    amount_paid = fields.Monetary(aggregator=False, string="Importe pagado")
+    amount_residual = fields.Monetary(aggregator=False, string="Saldo pendiente")
+    amount_operational = fields.Monetary(compute="_compute_operational", store=True, string="Saldo vigente")
+    amount_transferred = fields.Monetary(aggregator=False, string="Saldo trasladado")
+    amount_adjusted = fields.Monetary(aggregator=False, string="Ajustes aplicados")
+    payment_percentage = fields.Float(compute="_compute_operational", store=True, string="Avance de pago (%)")
+    payment_snapshot = fields.Json(copy=False, string="Aplicaciones registradas")
+    reminder_history = fields.Json(copy=False, string="Historial de recordatorios")
+    missing_application_ids = fields.Json(copy=False, string="Aplicaciones retiradas")
+    needs_regularization = fields.Boolean(index=True, string="Requiere regularización")
     contact_id = fields.Many2one("res.partner", string="Contacto de cobranza")
     accounting_contact_id = fields.Many2one("res.partner", string="Contacto de Contabilidad")
     treasury_contact_id = fields.Many2one("res.partner", string="Contacto de Tesorería")
@@ -79,11 +79,11 @@ class Cobranza(models.Model):
     contact_phone = fields.Char(string="Teléfono")
     contact_mobile = fields.Char(string="Móvil")
     contact_job = fields.Char(string="Cargo")
-    seguimiento_ids = fields.One2many("fdc.cobranza.seguimiento", "cobranza_id")
-    compromiso_ids = fields.One2many("fdc.cobranza.compromiso", "cobranza_id")
-    concepto_ids = fields.One2many(related="move_id.fdc_concepto_ids")
-    next_followup_date = fields.Date(compute="_compute_next_dates")
-    next_promise_date = fields.Date(compute="_compute_next_dates")
+    seguimiento_ids = fields.One2many("fdc.cobranza.seguimiento", "cobranza_id", string="Gestiones")
+    compromiso_ids = fields.One2many("fdc.cobranza.compromiso", "cobranza_id", string="Compromisos")
+    concepto_ids = fields.One2many(related="move_id.fdc_concepto_ids", string="Retención y detracción")
+    next_followup_date = fields.Date(compute="_compute_next_dates", string="Próxima actividad")
+    next_promise_date = fields.Date(compute="_compute_next_dates", string="Próximo compromiso")
 
     @api.depends("activity_ids.date_deadline", "compromiso_ids.date", "compromiso_ids.state")
     def _compute_next_dates(self):
@@ -254,3 +254,23 @@ class Cobranza(models.Model):
         self.ensure_one()
         self.check_access("read")
         return self._invoice_action("account.move", [("id", "in", self.credit_note_ids.ids)], _("Notas de crédito"))
+
+    def action_register_followup(self):
+        self.ensure_one()
+        self.check_access("read")
+        if not self.is_current:
+            raise ValidationError(_("Solo se pueden registrar gestiones en cobranzas vigentes."))
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Registrar gestión"),
+            "res_model": "fdc.cobranza.seguimiento",
+            "view_mode": "form",
+            "views": [(self.env.ref("custom_cobranzas_fdc.view_followup_form").id, "form")],
+            "target": "new",
+            "context": {
+                "default_cobranza_id": self.id,
+                "default_contact_id": self.contact_id.id,
+                "default_email": self.contact_email,
+                "default_phone": self.contact_phone,
+            },
+        }

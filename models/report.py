@@ -1,3 +1,5 @@
+from dateutil.relativedelta import relativedelta
+
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError
 
@@ -6,30 +8,32 @@ class CobranzaDashboard(models.TransientModel):
     _name = "fdc.cobranza.dashboard"
     _description = "Panel de cobranzas"
 
-    company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company)
-    currency_id = fields.Many2one("res.currency", required=True, default=lambda self: self.env.company.currency_id)
-    amount_due = fields.Monetary(compute="_compute_totals")
-    amount_overdue = fields.Monetary(compute="_compute_totals")
-    amount_future = fields.Monetary(compute="_compute_totals")
-    amount_collected = fields.Monetary(compute="_compute_totals")
-    bucket_30 = fields.Monetary(compute="_compute_totals")
-    bucket_60 = fields.Monetary(compute="_compute_totals")
-    bucket_90 = fields.Monetary(compute="_compute_totals")
-    bucket_120 = fields.Monetary(compute="_compute_totals")
-    bucket_older = fields.Monetary(compute="_compute_totals")
-    invoice_count = fields.Integer(compute="_compute_totals")
-    current_count = fields.Integer(compute="_compute_totals")
-    historical_count = fields.Integer(compute="_compute_totals")
-    promise_count = fields.Integer(compute="_compute_totals")
-    missed_count = fields.Integer(compute="_compute_totals")
-    activity_count = fields.Integer(compute="_compute_totals")
-    original_count = fields.Integer(compute="_compute_totals")
-    derived_count = fields.Integer(compute="_compute_totals")
-    new_count = fields.Integer(compute="_compute_totals")
-    overdue_count = fields.Integer(compute="_compute_totals")
-    followup_count = fields.Integer(compute="_compute_totals")
-    partial_count = fields.Integer(compute="_compute_totals")
-    paid_count = fields.Integer(compute="_compute_totals")
+    company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company, string="Compañía")
+    currency_id = fields.Many2one("res.currency", required=True, default=lambda self: self.env.company.currency_id, string="Moneda")
+    amount_due = fields.Monetary(compute="_compute_totals", string="Saldo por cobrar")
+    amount_overdue = fields.Monetary(compute="_compute_totals", string="Deuda vencida")
+    amount_future = fields.Monetary(compute="_compute_totals", string="Deuda por vencer")
+    amount_collected = fields.Monetary(compute="_compute_totals", string="Cobrado este mes")
+    bucket_30 = fields.Monetary(compute="_compute_totals", string="1 a 30 días")
+    bucket_60 = fields.Monetary(compute="_compute_totals", string="31 a 60 días")
+    bucket_90 = fields.Monetary(compute="_compute_totals", string="61 a 90 días")
+    bucket_120 = fields.Monetary(compute="_compute_totals", string="91 a 120 días")
+    bucket_older = fields.Monetary(compute="_compute_totals", string="Más de 120 días")
+    invoice_count = fields.Integer(compute="_compute_totals", string="Facturas únicas")
+    current_count = fields.Integer(compute="_compute_totals", string="Cobranzas vigentes")
+    historical_count = fields.Integer(compute="_compute_totals", string="Cobranzas históricas")
+    promise_count = fields.Integer(compute="_compute_totals", string="Compromisos pendientes")
+    missed_count = fields.Integer(compute="_compute_totals", string="Compromisos incumplidos")
+    activity_count = fields.Integer(compute="_compute_totals", string="Actividades pendientes")
+    original_count = fields.Integer(compute="_compute_totals", string="Originales")
+    derived_count = fields.Integer(compute="_compute_totals", string="Derivadas")
+    new_count = fields.Integer(compute="_compute_totals", string="Nuevas")
+    overdue_count = fields.Integer(compute="_compute_totals", string="Vencidas")
+    followup_count = fields.Integer(compute="_compute_totals", string="En seguimiento")
+    partial_count = fields.Integer(compute="_compute_totals", string="Pagadas parcialmente")
+    paid_count = fields.Integer(compute="_compute_totals", string="Pagadas")
+
+    monthly_series = fields.Json(compute="_compute_totals", string="Cobros por mes")
 
     _dashboard_metrics = (
         "amount_due", "amount_overdue", "amount_future", "amount_collected", "bucket_30",
@@ -64,6 +68,7 @@ class CobranzaDashboard(models.TransientModel):
             "currencies": currencies.read(["name"]),
             "can_sync": self.env.user.has_group("custom_cobranzas_fdc.group_admin"),
             "totals": {key: panel[key] for key in self._dashboard_metrics},
+            "monthly_series": panel.monthly_series,
         }
 
     @api.model
@@ -92,6 +97,7 @@ class CobranzaDashboard(models.TransientModel):
     def _compute_totals(self):
         for panel in self:
             panel.update(dict.fromkeys(self._dashboard_metrics, 0))
+            panel.monthly_series = []
             if not panel.company_id or not panel.currency_id:
                 continue
             if panel.company_id not in self.env.companies:
@@ -114,14 +120,18 @@ class CobranzaDashboard(models.TransientModel):
                 stage = self.env.ref("custom_cobranzas_fdc.stage_" + key)
                 panel[key + "_count"] = stage_counts.get(stage.id, 0)
             today = fields.Date.context_today(panel.with_context(tz="America/Lima"))
-            month = today.replace(day=1).isoformat()
-            # Derive financial measures only from invoices visible through the collection rules.
+            current_month = today.replace(day=1)
+            months = {
+                (current_month - relativedelta(months=offset)).isoformat()[:7]: 0.0
+                for offset in range(5, -1, -1)
+            }
             for move in records.sudo().move_id:
-                applications = move._fdc_applications()
-                panel.amount_collected += sum(
-                    event["amount"] for event in applications.values()
-                    if event["kind"] == "payment" and month <= event["date"] <= today.isoformat()
-                )
+                for event in move._fdc_applications().values():
+                    period = event["date"][:7]
+                    if event["kind"] == "payment" and period in months and event["date"] <= today.isoformat():
+                        months[period] += event["amount"]
+            panel.monthly_series = [{"period": period, "amount": amount} for period, amount in months.items()]
+            panel.amount_collected = months[current_month.isoformat()[:7]]
             for line in current.sudo().move_id.line_ids.filtered(
                 lambda line: line.account_id.account_type == "asset_receivable"
             ):
@@ -206,6 +216,6 @@ class CobranzaMonthly(models.TransientModel):
     _description = "Evolución mensual de cobros"
     _order = "month"
 
-    month = fields.Date(required=True, readonly=True)
-    amount = fields.Monetary(required=True, readonly=True)
-    currency_id = fields.Many2one("res.currency", required=True, readonly=True)
+    month = fields.Date(required=True, readonly=True, string="Mes")
+    amount = fields.Monetary(required=True, readonly=True, string="Importe cobrado")
+    currency_id = fields.Many2one("res.currency", required=True, readonly=True, string="Moneda")

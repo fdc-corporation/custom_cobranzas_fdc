@@ -4,5 +4,5 @@ from odoo import fields, models
 class MailActivity(models.Model):
     _inherit = "mail.activity"
 
-    fdc_original_collection_id = fields.Many2one("fdc.cobranza", readonly=True, ondelete="set null")
+    fdc_original_collection_id = fields.Many2one("fdc.cobranza", readonly=True, ondelete="set null", string="Cobranza de origen")
 

@@ -201,6 +201,8 @@ class TestCobranza(AccountTestInvoicingCommon):
         self.assertEqual(data["totals"]["invoice_count"], 1)
         self.assertEqual(data["totals"]["amount_due"], 10000)
         self.assertEqual(data["totals"]["amount_overdue"], 10000)
+        self.assertEqual(len(data["monthly_series"]), 6)
+        self.assertEqual(data["monthly_series"][-1]["amount"], data["totals"]["amount_collected"])
         self.assertFalse(data["can_sync"])
         with self.assertRaises(AccessError):
             dashboard.get_dashboard_report("sync", invoice.company_id.id, invoice.currency_id.id)

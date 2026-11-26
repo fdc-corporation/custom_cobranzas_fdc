@@ -30,19 +30,19 @@
     <record id="view_cobranza_kanban" model="ir.ui.view">
         <field name="model">fdc.cobranza</field>
         <field name="arch" type="xml">
-            <kanban default_group_by="stage_id" create="0" records_draggable="0" group_create="0" group_edit="0" group_delete="0">
+            <kanban default_group_by="stage_id" class="o_fdc_collection_kanban" create="0" records_draggable="0" group_create="0" group_edit="0" group_delete="0">
                 <field name="is_closed" /><field name="currency_id" /><field name="collection_type" /><field name="is_current" />
                 <templates>
                     <t t-name="card">
-                        <strong><field name="name"/> · <field name="partner_id"/></strong>
+                        <strong><field name="partner_id"/></strong><div class="text-muted"><field name="name"/></div>
                         <field name="move_id"/>
                         <div><field name="collection_type"/> · <field name="user_id"/></div>
                         <div t-if="record.is_closed.raw_value" class="text-muted">Cerrada</div>
-                        <div>Saldo <field name="amount_residual"/> · Pagado <field name="amount_paid"/></div>
+                        <div class="o_fdc_kanban_balance"><span>Saldo pendiente</span><strong><field name="amount_residual"/></strong></div><div>Pagado <field name="amount_paid"/></div>
                         <div>Inicial <field name="amount_initial"/></div>
                         <div><field name="invoice_date_due"/> · <field name="days_overdue"/> días de atraso</div>
                         <field name="payment_percentage" widget="progressbar"/>
-                        <div><field name="next_followup_date"/> · <field name="next_promise_date"/></div>
+                        <div class="text-muted">Próxima actividad <field name="next_followup_date"/></div><div class="text-muted">Próximo compromiso <field name="next_promise_date"/></div>
                         <field name="parent_id"/>
                         <footer><field name="activity_ids" widget="kanban_activity"/></footer>
                     </t>
@@ -53,8 +53,11 @@
     <record id="view_cobranza_form" model="ir.ui.view">
         <field name="model">fdc.cobranza</field>
         <field name="arch" type="xml">
-            <form create="0" delete="0">
-                <header><field name="stage_id" widget="statusbar" readonly="1"/></header>
+            <form string="Ficha de cobranza" create="0" delete="0" class="o_fdc_collection">
+                <header>
+                    <button name="action_register_followup" type="object" string="Registrar gestión" class="btn-primary" invisible="not is_current"/>
+                    <field name="stage_id" widget="statusbar" readonly="1"/>
+                </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">
                         <button name="action_invoice" type="object" class="oe_stat_button" icon="fa-file-text-o" string="Factura" groups="account.group_account_invoice"/>
@@ -66,15 +69,31 @@
                         <button name="action_history" type="object" class="oe_stat_button" icon="fa-history" string="Historial"/>
                         <button name="action_followups" type="object" class="oe_stat_button" icon="fa-phone" string="Gestiones"/>
                     </div>
-                    <h1><field name="name"/></h1>
+                    <div class="oe_title">
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                            <h1 class="mb-0"><field name="name" readonly="1"/></h1>
+                            <field name="collection_type" widget="badge" readonly="1"/>
+                            <span class="badge text-bg-secondary" invisible="not is_closed">Cerrada</span>
+                            <span class="badge text-bg-danger" invisible="not is_overdue or is_closed">Vencida</span>
+                        </div>
+                        <div class="text-muted mt-1"><field name="partner_id" readonly="1" nolabel="1"/></div>
+                    </div>
+                    <div class="alert alert-warning mt-3" role="status" invisible="not needs_regularization">
+                        Hay aplicaciones históricas retiradas que requieren revisión.
+                    </div>
+                    <div class="o_fdc_summary mt-3 mb-3">
+                        <div><span>Saldo pendiente</span><strong><field name="amount_residual" readonly="1" nolabel="1"/></strong></div>
+                        <div><span>Importe pagado</span><strong><field name="amount_paid" readonly="1" nolabel="1"/></strong></div>
+                        <div><span>Vencimiento</span><strong><field name="invoice_date_due" readonly="1" nolabel="1"/></strong></div>
+                        <div><span>Próxima actividad</span><strong><field name="next_followup_date" readonly="1" nolabel="1"/></strong></div>
+                    </div>
                     <group><group><field name="move_id" readonly="1"/><field name="partner_id" readonly="1"/><field name="company_id" readonly="1"/><field name="user_id" readonly="1" groups="!custom_cobranzas_fdc.group_supervisor"/><field name="invoice_user_id" readonly="1"/><field name="user_id" groups="custom_cobranzas_fdc.group_supervisor" readonly="is_closed"/></group>
                     <group><field name="invoice_date" readonly="1"/><field name="invoice_date_due" readonly="1"/><field name="is_overdue" readonly="1"/><field name="days_overdue" readonly="1"/><field name="is_current" readonly="1"/><field name="is_closed" readonly="1"/><field name="payment_state" readonly="1"/></group></group>
                     <notebook>
                         <page string="Información financiera"><group><field name="currency_id" readonly="1"/><field name="invoice_amount_total" readonly="1"/><field name="invoice_amount_residual" readonly="1"/><field name="amount_initial" readonly="1"/><field name="amount_paid" readonly="1"/><field name="amount_adjusted" readonly="1"/><field name="amount_residual" readonly="1"/><field name="amount_transferred" readonly="1"/><field name="payment_percentage" readonly="1"/><field name="payment_date" readonly="1"/></group></page>
                         <page string="Contactos"><group><field name="contact_id" readonly="is_closed"/><field name="accounting_contact_id" readonly="is_closed"/><field name="treasury_contact_id" readonly="is_closed"/><field name="contact_ruc" readonly="is_closed"/><field name="contact_email" readonly="is_closed"/><field name="contact_extra_emails" readonly="is_closed"/><field name="contact_phone" readonly="is_closed"/><field name="contact_mobile" readonly="is_closed"/><field name="contact_job" readonly="is_closed"/></group></page>
-                        <page string="Seguimientos"><field name="seguimiento_ids" readonly="is_closed">
+                        <page string="Gestiones"><field name="seguimiento_ids" readonly="1">
                             <list><field name="date" /><field name="user_id" /><field name="tipo_id" /><field name="motivo_id" /><field name="result" /><field name="next_date" /><field name="notes" /></list>
-                            <form><group><field name="date" /><field name="user_id" /><field name="tipo_id" /><field name="motivo_id" /><field name="contact_id" /><field name="email" /><field name="phone" /><field name="result" /><field name="notes" /><field name="next_date" /><field name="attachment_ids" widget="many2many_binary"/></group></form>
                         </field></page>
                         <page string="Compromisos"><field name="compromiso_ids" readonly="is_closed">
                             <list editable="bottom"><field name="date" /><field name="amount" /><field name="state" /><field name="notes" /><field name="currency_id" column_invisible="True"/></list>
@@ -92,7 +111,52 @@
     <record id="view_concept_list" model="ir.ui.view"><field name="model">fdc.cobranza.concepto</field><field name="arch" type="xml"><list><field name="move_id" /><field name="kind" /><field name="state" /><field name="amount_expected" /><field name="amount_applied" /><field name="amount_pending" /><field name="document_number" /><field name="next_date" /><field name="user_id" /><field name="currency_id" /></list></field></record>
     <record id="view_concept_form" model="ir.ui.view"><field name="model">fdc.cobranza.concepto</field><field name="arch" type="xml"><form><sheet><group><field name="move_id" readonly="1"/><field name="kind" readonly="1"/><field name="state" readonly="1"/><field name="amount_expected" readonly="1"/><field name="amount_applied" readonly="1"/><field name="amount_pending" readonly="1"/><field name="currency_id" readonly="1"/><field name="account_move_ids" readonly="1"/><field name="document_number" /><field name="document_date" /><field name="next_date" /><field name="user_id" /><field name="needs_review" /><field name="document_name" invisible="1"/><field name="document" filename="document_name"/></group></sheet></form></field></record>
     <record id="view_followup_list" model="ir.ui.view"><field name="model">fdc.cobranza.seguimiento</field><field name="arch" type="xml"><list><field name="date" /><field name="cobranza_id" /><field name="move_id" /><field name="user_id" /><field name="tipo_id" /><field name="motivo_id" /><field name="result" /><field name="next_date" /><field name="notes" /></list></field></record>
-    <record id="view_followup_form" model="ir.ui.view"><field name="model">fdc.cobranza.seguimiento</field><field name="arch" type="xml"><form><sheet><group><field name="cobranza_id" /><field name="date" /><field name="user_id" /><field name="tipo_id" /><field name="motivo_id" /><field name="contact_id" /><field name="email" /><field name="phone" /><field name="result" /><field name="notes" /><field name="next_date" /><field name="attachment_ids" widget="many2many_binary"/></group></sheet></form></field></record>
+    <record id="view_followup_form" model="ir.ui.view">
+        <field name="model">fdc.cobranza.seguimiento</field>
+        <field name="arch" type="xml">
+            <form string="Gestión de cobranza" delete="0">
+                <sheet>
+                    <group>
+                        <group string="Gestión">
+                            <field name="cobranza_id" domain="[('is_current', '=', True)]" options="{'no_create': True}"/>
+                            <field name="date"/>
+                            <field name="user_id" options="{'no_create': True}"/>
+                            <field name="tipo_id" options="{'no_create': True}"/>
+                            <field name="motivo_id" options="{'no_create': True}"/>
+                        </group>
+                        <group string="Contacto">
+                            <field name="contact_id" options="{'no_create': True}"/>
+                            <field name="email" widget="email"/>
+                            <field name="phone" widget="phone"/>
+                        </group>
+                    </group>
+                    <group string="Resultado y próxima acción">
+                        <field name="result"/>
+                        <field name="next_date" help="Si se indica una fecha, se programará una actividad para el responsable."/>
+                        <field name="notes" placeholder="Acuerdos, respuesta del cliente o documentación solicitada"/>
+                        <field name="attachment_ids" widget="many2many_binary"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_followup_search" model="ir.ui.view">
+        <field name="model">fdc.cobranza.seguimiento</field>
+        <field name="arch" type="xml">
+            <search string="Buscar gestiones">
+                <field name="cobranza_id"/>
+                <field name="move_id"/>
+                <field name="user_id"/>
+                <field name="tipo_id"/>
+                <filter name="scheduled" string="Con próxima fecha" domain="[('next_date', '!=', False)]"/>
+                <filter name="my_followups" string="Mis gestiones" domain="[('user_id', '=', uid)]"/>
+                <group>
+                    <filter name="group_responsible" string="Responsable" context="{'group_by': 'user_id'}"/>
+                    <filter name="group_result" string="Resultado" context="{'group_by': 'result'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
     <record id="view_followup_calendar" model="ir.ui.view"><field name="model">fdc.cobranza.seguimiento</field><field name="arch" type="xml"><calendar date_start="next_date" color="user_id"><field name="cobranza_id" /><field name="user_id" /><field name="tipo_id" /><field name="motivo_id" /></calendar></field></record>
     <record id="view_promise_list" model="ir.ui.view"><field name="model">fdc.cobranza.compromiso</field><field name="arch" type="xml"><list><field name="cobranza_id" /><field name="date" /><field name="amount" /><field name="currency_id" /><field name="state" /></list></field></record>
     <record id="view_promise_form" model="ir.ui.view"><field name="model">fdc.cobranza.compromiso</field><field name="arch" type="xml"><form><sheet><group><field name="cobranza_id" /><field name="date" /><field name="amount" /><field name="currency_id" /><field name="state" /><field name="notes" /></group></sheet></form></field></record>
@@ -132,7 +196,7 @@
         </field>
     </record>
     <record id="action_collection" model="ir.actions.act_window"><field name="name">Seguimiento de cobranzas</field><field name="res_model">fdc.cobranza</field><field name="view_mode">kanban,list,form</field><field name="context">{'search_default_current': 1, 'active_test': False}</field></record>
-    <record id="action_followup" model="ir.actions.act_window"><field name="name">Actividades de cobranza</field><field name="res_model">fdc.cobranza.seguimiento</field><field name="view_mode">list,calendar,form</field></record>
+    <record id="action_followup" model="ir.actions.act_window"><field name="name">Gestiones de cobranza</field><field name="res_model">fdc.cobranza.seguimiento</field><field name="view_mode">list,calendar,form</field></record>
     <record id="action_concept" model="ir.actions.act_window"><field name="name">Retención y detracción</field><field name="res_model">fdc.cobranza.concepto</field><field name="view_mode">list,form</field></record>
     <record id="action_promise" model="ir.actions.act_window"><field name="name">Compromisos de pago</field><field name="res_model">fdc.cobranza.compromiso</field><field name="view_mode">list,form</field></record>
     <record id="action_report" model="ir.actions.act_window"><field name="name">Reporte de cobranzas</field><field name="res_model">fdc.cobranza</field><field name="view_mode">pivot,graph,list</field></record>

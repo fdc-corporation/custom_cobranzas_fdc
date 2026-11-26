@@ -6,19 +6,19 @@ class CobranzaSync(models.TransientModel):
     _name = "fdc.cobranza.sync"
     _description = "Sincronizar Facturas"
 
-    company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company)
+    company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company, string="Compañía")
     mode = fields.Selection([("all", "Todas las facturas válidas en SUNAT"), ("filter", "Selección acotada")],
-                            default="all", required=True)
-    date_from = fields.Date()
-    date_to = fields.Date()
-    partner_ids = fields.Many2many("res.partner")
+                            default="all", required=True, string="Alcance")
+    date_from = fields.Date(string="Fecha inicial")
+    date_to = fields.Date(string="Fecha final")
+    partner_ids = fields.Many2many("res.partner", string="Clientes")
     payment_filter = fields.Selection([
         ("open", "Pendientes"), ("overdue", "Vencidas"), ("partial", "Parcialmente pagadas"),
         ("all", "Incluir pagadas"),
-    ], default="open")
+    ], default="open", string="Estado de pago")
     state = fields.Selection([("draft", "Selección"), ("preview", "Vista previa"), ("done", "Terminado")],
-                             default="draft", readonly=True)
-    summary = fields.Text(readonly=True)
+                             default="draft", readonly=True, string="Estado")
+    summary = fields.Text(readonly=True, string="Resultado de la sincronización")
 
     def _invoices(self):
         self.ensure_one()

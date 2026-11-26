@@ -6,16 +6,16 @@ class CobranzaTipo(models.Model):
     _name = "fdc.cobranza.tipo"
     _description = "Tipo de seguimiento"
 
-    name = fields.Char(required=True, translate=True)
-    active = fields.Boolean(default=True)
+    name = fields.Char(required=True, translate=True, string="Nombre")
+    active = fields.Boolean(default=True, string="Activo")
 
 
 class CobranzaMotivo(models.Model):
     _name = "fdc.cobranza.motivo"
     _description = "Motivo de seguimiento"
 
-    name = fields.Char(required=True, translate=True)
-    active = fields.Boolean(default=True)
+    name = fields.Char(required=True, translate=True, string="Nombre")
+    active = fields.Boolean(default=True, string="Activo")
 
 
 class CobranzaSeguimiento(models.Model):
@@ -23,25 +23,25 @@ class CobranzaSeguimiento(models.Model):
     _description = "Seguimiento de cobranza"
     _order = "date desc, id desc"
 
-    cobranza_id = fields.Many2one("fdc.cobranza", required=True, ondelete="restrict")
-    move_id = fields.Many2one(related="cobranza_id.move_id", store=True)
-    company_id = fields.Many2one(related="cobranza_id.company_id", store=True)
-    date = fields.Datetime(required=True, default=fields.Datetime.now)
-    user_id = fields.Many2one("res.users", required=True, default=lambda self: self.env.user)
-    tipo_id = fields.Many2one("fdc.cobranza.tipo", required=True)
-    motivo_id = fields.Many2one("fdc.cobranza.motivo")
-    contact_id = fields.Many2one("res.partner")
-    email = fields.Char()
-    phone = fields.Char()
+    cobranza_id = fields.Many2one("fdc.cobranza", required=True, ondelete="restrict", string="Cobranza")
+    move_id = fields.Many2one(related="cobranza_id.move_id", store=True, string="Factura")
+    company_id = fields.Many2one(related="cobranza_id.company_id", store=True, string="Compañía")
+    date = fields.Datetime(required=True, default=fields.Datetime.now, string="Fecha")
+    user_id = fields.Many2one("res.users", required=True, default=lambda self: self.env.user, string="Responsable")
+    tipo_id = fields.Many2one("fdc.cobranza.tipo", required=True, string="Canal de gestión")
+    motivo_id = fields.Many2one("fdc.cobranza.motivo", string="Motivo")
+    contact_id = fields.Many2one("res.partner", string="Contacto")
+    email = fields.Char(string="Correo")
+    phone = fields.Char(string="Teléfono")
     result = fields.Selection([
         ("contacted", "Cliente contactado"), ("unanswered", "Cliente no responde"),
         ("pending", "Pendiente de confirmación"), ("promise", "Compromiso de pago"),
         ("disputed", "Factura observada"), ("document", "Solicitud de documentación"),
         ("reported", "Pago informado"), ("other", "Otros"),
-    ], required=True)
-    notes = fields.Text()
+    ], required=True, string="Resultado")
+    notes = fields.Text(string="Observaciones")
     next_date = fields.Date(string="Próximo seguimiento")
-    attachment_ids = fields.Many2many("ir.attachment")
+    attachment_ids = fields.Many2many("ir.attachment", string="Adjuntos")
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -63,15 +63,15 @@ class CobranzaCompromiso(models.Model):
     _name = "fdc.cobranza.compromiso"
     _description = "Compromiso de pago"
 
-    cobranza_id = fields.Many2one("fdc.cobranza", required=True, ondelete="restrict")
-    company_id = fields.Many2one(related="cobranza_id.company_id", store=True)
-    currency_id = fields.Many2one(related="cobranza_id.currency_id")
-    date = fields.Date(required=True)
-    amount = fields.Monetary(required=True)
+    cobranza_id = fields.Many2one("fdc.cobranza", required=True, ondelete="restrict", string="Cobranza")
+    company_id = fields.Many2one(related="cobranza_id.company_id", store=True, string="Compañía")
+    currency_id = fields.Many2one(related="cobranza_id.currency_id", string="Moneda")
+    date = fields.Date(required=True, string="Fecha")
+    amount = fields.Monetary(required=True, string="Importe comprometido")
     state = fields.Selection([
         ("pending", "Pendiente"), ("done", "Cumplido"), ("cancelled", "Cancelado"),
-    ], default="pending", required=True)
-    notes = fields.Text()
+    ], default="pending", required=True, string="Estado")
+    notes = fields.Text(string="Observaciones")
 
     @api.constrains("amount", "cobranza_id")
     def _check_promise(self):
@@ -95,25 +95,25 @@ class CobranzaConcepto(models.Model):
 
     _one_kind = models.UniqueIndex("(move_id, kind)")
 
-    move_id = fields.Many2one("account.move", required=True, ondelete="restrict")
-    company_id = fields.Many2one(related="move_id.company_id", store=True)
-    currency_id = fields.Many2one(related="move_id.currency_id")
-    kind = fields.Selection([("retencion", "Retención"), ("detraccion", "Detracción")], required=True)
-    amount_expected = fields.Monetary()
-    amount_applied = fields.Monetary()
-    amount_pending = fields.Monetary(compute="_compute_state", store=True)
-    document_number = fields.Char()
-    document_date = fields.Date()
-    document = fields.Binary(attachment=True)
-    document_name = fields.Char()
-    next_date = fields.Date()
+    move_id = fields.Many2one("account.move", required=True, ondelete="restrict", string="Factura")
+    company_id = fields.Many2one(related="move_id.company_id", store=True, string="Compañía")
+    currency_id = fields.Many2one(related="move_id.currency_id", string="Moneda")
+    kind = fields.Selection([("retencion", "Retención"), ("detraccion", "Detracción")], required=True, string="Concepto")
+    amount_expected = fields.Monetary(string="Importe esperado")
+    amount_applied = fields.Monetary(string="Importe aplicado")
+    amount_pending = fields.Monetary(compute="_compute_state", store=True, string="Importe pendiente")
+    document_number = fields.Char(string="Número de constancia")
+    document_date = fields.Date(string="Fecha del documento")
+    document = fields.Binary(attachment=True, string="Comprobante o constancia")
+    document_name = fields.Char(string="Nombre del archivo")
+    next_date = fields.Date(string="Próximo seguimiento")
     user_id = fields.Many2one("res.users", string="Responsable")
-    account_move_ids = fields.Many2many("account.move", "fdc_concepto_account_move_rel")
-    needs_review = fields.Boolean()
+    account_move_ids = fields.Many2many("account.move", "fdc_concepto_account_move_rel", string="Movimientos contables")
+    needs_review = fields.Boolean(string="Requiere revisión")
     state = fields.Selection([
         ("pending", "Pendiente"), ("received", "Documento recibido"), ("partial", "Aplicado parcialmente"),
         ("applied", "Aplicado"), ("review", "Por revisar"),
-    ], compute="_compute_state", store=True)
+    ], compute="_compute_state", store=True, string="Estado")
 
     @api.depends("amount_expected", "amount_applied", "currency_id", "document_number", "document", "needs_review")
     def _compute_state(self):

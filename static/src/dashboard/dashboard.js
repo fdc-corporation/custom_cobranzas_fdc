@@ -46,6 +46,34 @@ export class CobranzaDashboard extends Component {
         return this.action.doAction(action);
     }
 
+    get monthlyBars() {
+        const series = this.state.data.monthly_series;
+        const maximum = Math.max(0, ...series.map((month) => month.amount));
+        const formatter = new Intl.DateTimeFormat("es-PE", { month: "short", timeZone: "UTC" });
+        return series.map((month) => ({
+            ...month,
+            label: formatter.format(new Date(month.period + "-01T00:00:00Z")),
+            percentage: maximum ? 100 * month.amount / maximum : 0,
+        }));
+    }
+
+    get agingRows() {
+        const totals = this.state.data.totals;
+        return [
+            { label: "Por vencer", amount: totals.amount_future },
+            { label: "1 a 30 días", amount: totals.bucket_30 },
+            { label: "31 a 60 días", amount: totals.bucket_60 },
+            { label: "61 a 90 días", amount: totals.bucket_90 },
+            { label: "91 a 120 días", amount: totals.bucket_120 },
+            { label: "Más de 120 días", amount: totals.bucket_older },
+        ];
+    }
+
+    share(amount) {
+        const denominator = this.state.data.totals.amount_due;
+        return denominator > 0 ? Math.max(0, Math.min(100, 100 * amount / denominator)) : 0;
+    }
+
     money(value) {
         return this.state.data.currency_symbol + " " + this.number(value, this.state.data.currency_digits);
     }

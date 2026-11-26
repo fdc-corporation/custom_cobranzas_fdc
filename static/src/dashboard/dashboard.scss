@@ -1,5 +1,9 @@
 .o_fdc_dashboard {
+    --fdc-accent: #128780;
+    --fdc-accent-soft: #12878022;
+    --fdc-danger: #cc635a;
     padding: clamp(1rem, 3vw, 2rem);
+    background: radial-gradient(ellipse at top right, var(--fdc-accent-soft), transparent 48%);
     font-variant-numeric: tabular-nums;
 
     .o_fdc_dashboard_header,
@@ -26,6 +30,7 @@
         min-width: 8rem;
     }
 
+    .o_fdc_chart_grid,
     .o_fdc_kpi_grid,
     .o_fdc_detail_grid {
         display: grid;
@@ -53,7 +58,7 @@
             font-weight: 600;
         }
 
-        strong {
+        > strong {
             display: block;
             font-size: 1.65rem;
             margin-top: .25rem;
@@ -75,5 +80,127 @@
             margin: 0;
         }
     }
+
+    .o_fdc_chart_grid {
+        grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    }
+
+    .o_fdc_kpi_grid .o_fdc_card {
+        border-top: 3px solid var(--fdc-accent);
+
+        &.o_fdc_overdue {
+            border-top-color: var(--fdc-danger);
+        }
+
+        &.o_fdc_collected {
+            background: linear-gradient(140deg, var(--fdc-accent-soft), var(--bs-body-bg));
+        }
+    }
+
+    .o_fdc_section_heading {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        flex-wrap: wrap;
+    }
+
+    .o_fdc_months {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: .45rem;
+        text-align: center;
+    }
+
+    .o_fdc_month {
+        display: grid;
+        gap: .45rem;
+        font-size: .8rem;
+    }
+
+    .o_fdc_month_amount {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .o_fdc_bar_track {
+        height: 8rem;
+        display: flex;
+        align-items: end;
+        justify-content: center;
+        background: var(--fdc-accent-soft);
+        border-radius: .5rem;
+        overflow: hidden;
+    }
+
+    .o_fdc_bar {
+        width: 100%;
+        height: 100%;
+        writing-mode: vertical-lr;
+        direction: rtl;
+        accent-color: var(--fdc-accent);
+        appearance: none;
+
+        &::-webkit-progress-bar {
+            background: transparent;
+        }
+
+        &::-webkit-progress-value {
+            background: linear-gradient(180deg, #50bdb0, var(--fdc-accent));
+            border-radius: .5rem .5rem 0 0;
+        }
+
+        &::-moz-progress-bar {
+            background: var(--fdc-accent);
+            border-radius: .5rem .5rem 0 0;
+        }
+    }
+
+    .o_fdc_aging_row {
+        font-size: .875rem;
+        margin-top: .45rem;
+
+        .o_fdc_aging_progress {
+            display: block;
+            width: 100%;
+            height: .4rem;
+            margin: .25rem 0;
+            accent-color: var(--fdc-accent);
+        }
+    }
+
+    @media (max-width: 900px) {
+        .o_fdc_chart_grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
 }
 
+.o_fdc_summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(unquote("min(100%, 11rem)"), 1fr));
+    gap: .75rem;
+
+    > div {
+        border: 1px solid var(--bs-border-color, #a8a8a855);
+        border-inline-start: 3px solid #128780;
+        border-radius: .45rem;
+        padding: .65rem .85rem;
+    }
+
+    strong {
+        display: block;
+        margin-top: .15rem;
+        font-size: 1.1rem;
+    }
+}
+
+.o_fdc_kanban_balance {
+    margin: .5rem 0 .25rem;
+    padding: .5rem;
+    border-radius: .35rem;
+    background: #12878022;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .25rem;
+}

@@ -12,12 +12,12 @@ EDI_FORMAT = "pe_ubl_2_1"
 class AccountMove(models.Model):
     _inherit = "account.move"
 
-    cobranza_ids = fields.One2many("fdc.cobranza", "move_id")
-    cobranza_current_id = fields.Many2one("fdc.cobranza", compute="_compute_cobranzas")
-    cobranza_count = fields.Integer(compute="_compute_cobranzas")
-    cobranza_stage_id = fields.Many2one("fdc.cobranza.stage", compute="_compute_cobranzas")
-    fdc_concepto_ids = fields.One2many("fdc.cobranza.concepto", "move_id")
-    fdc_sync_date = fields.Datetime(copy=False, index=True)
+    cobranza_ids = fields.One2many("fdc.cobranza", "move_id", string="Cobranzas")
+    cobranza_current_id = fields.Many2one("fdc.cobranza", compute="_compute_cobranzas", string="Cobranza vigente")
+    cobranza_count = fields.Integer(compute="_compute_cobranzas", string="Cantidad de cobranzas")
+    cobranza_stage_id = fields.Many2one("fdc.cobranza.stage", compute="_compute_cobranzas", string="Etapa de cobranza")
+    fdc_concepto_ids = fields.One2many("fdc.cobranza.concepto", "move_id", string="Retención y detracción")
+    fdc_sync_date = fields.Datetime(copy=False, index=True, string="Última sincronización")
 
     @api.depends("cobranza_ids.is_current", "cobranza_ids.active", "cobranza_ids.stage_id")
     def _compute_cobranzas(self):
@@ -249,7 +249,7 @@ class AccountPartialReconcile(models.Model):
 class AccountPayment(models.Model):
     _inherit = "account.payment"
 
-    fdc_payment_kind = fields.Selection([("retencion", "Retención")], copy=False, readonly=True)
+    fdc_payment_kind = fields.Selection([("retencion", "Retención")], copy=False, readonly=True, string="Concepto de pago")
 
 
 class AccountPaymentRegister(models.TransientModel):
