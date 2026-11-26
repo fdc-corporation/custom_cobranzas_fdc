@@ -1,0 +1,31 @@
+<odoo>
+    <record id="sequence" model="ir.sequence"><field name="name">Cobranzas</field><field name="code">fdc.cobranza</field><field name="prefix">COB/</field><field name="padding">6</field><field name="company_id" eval="False"/></record>
+    <data noupdate="1">
+    <record id="stage_new" model="fdc.cobranza.stage"><field name="name">Nuevo</field><field name="sequence">10</field></record>
+    <record id="stage_overdue" model="fdc.cobranza.stage"><field name="name">Vencidas</field><field name="sequence">20</field></record>
+    <record id="stage_followup" model="fdc.cobranza.stage"><field name="name">En seguimiento</field><field name="sequence">30</field></record>
+    <record id="stage_partial" model="fdc.cobranza.stage"><field name="name">Pagado parcialmente</field><field name="sequence">40</field></record>
+    <record id="stage_paid" model="fdc.cobranza.stage"><field name="name">Pagado</field><field name="sequence">50</field></record>
+    <record id="type_1" model="fdc.cobranza.tipo"><field name="name">Llamada telefónica</field></record>
+    <record id="type_2" model="fdc.cobranza.tipo"><field name="name">Correo electrónico</field></record>
+    <record id="type_3" model="fdc.cobranza.tipo"><field name="name">WhatsApp</field></record>
+    <record id="type_4" model="fdc.cobranza.tipo"><field name="name">Reunión</field></record>
+    <record id="type_5" model="fdc.cobranza.tipo"><field name="name">Visita presencial</field></record>
+    <record id="type_6" model="fdc.cobranza.tipo"><field name="name">Compromiso de pago</field></record>
+    <record id="type_7" model="fdc.cobranza.tipo"><field name="name">Otros</field></record>
+    <record id="cron_sync" model="ir.cron"><field name="name">Cobranzas: sincronizar facturas</field><field name="model_id" ref="account.model_account_move"/><field name="state">code</field><field name="code">model._cron_fdc_sync()</field><field name="interval_number">5</field><field name="interval_type">minutes</field><field name="user_id" ref="base.user_root"/></record>
+    <record id="mail_template_reminder" model="mail.template">
+        <field name="name">Cobranzas: estado de factura</field>
+        <field name="model_id" ref="model_fdc_cobranza"/>
+        <field name="subject">Seguimiento de factura {{ object.move_id.name }}</field>
+        <field name="email_to">{{ object.contact_email }}</field>
+        <field name="body_html" type="html">
+            <div>
+                <p>Hola <t t-out="object.contact_id.name or object.partner_id.name"/>.</p>
+                <p>Nos comunicamos para dar seguimiento a la factura <strong t-out="object.move_id.name"/>.</p>
+                <p>Agradecemos su confirmación. Si ya realizó el pago, puede responder con el comprobante.</p>
+            </div>
+        </field>
+    </record>
+    </data>
+</odoo>

@@ -1,0 +1,15 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_collection,fdc.cobranza,model_fdc_cobranza,group_user,1,1,0,0
+access_stage,fdc.cobranza.stage,model_fdc_cobranza_stage,group_user,1,0,0,0
+access_stage_admin,fdc.cobranza.stage.admin,model_fdc_cobranza_stage,group_admin,1,1,1,0
+access_kind,fdc.cobranza.tipo,model_fdc_cobranza_tipo,group_user,1,0,0,0
+access_kind_admin,fdc.cobranza.tipo.admin,model_fdc_cobranza_tipo,group_admin,1,1,1,0
+access_followup,fdc.cobranza.seguimiento,model_fdc_cobranza_seguimiento,group_user,1,0,1,0
+access_promise,fdc.cobranza.compromiso,model_fdc_cobranza_compromiso,group_user,1,1,1,0
+access_concept,fdc.cobranza.concepto,model_fdc_cobranza_concepto,group_user,1,1,0,0
+access_sync,fdc.cobranza.sync,model_fdc_cobranza_sync,group_admin,1,1,1,0
+access_dashboard,fdc.cobranza.dashboard,model_fdc_cobranza_dashboard,group_supervisor,1,1,1,0
+access_settings,fdc.cobranza.settings,model_fdc_cobranza_settings,group_admin,1,1,1,0
+access_monthly,fdc.cobranza.monthly,model_fdc_cobranza_monthly,group_supervisor,1,0,1,0
+access_motivo,fdc.cobranza.motivo,model_fdc_cobranza_motivo,group_user,1,0,0,0
+access_motivo_admin,fdc.cobranza.motivo.admin,model_fdc_cobranza_motivo,group_admin,1,1,1,0

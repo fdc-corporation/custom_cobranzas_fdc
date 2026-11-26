@@ -1,0 +1,213 @@
+from datetime import timedelta
+from io import BytesIO
+from unittest.mock import patch
+from zipfile import ZipFile
+
+from odoo import Command, fields
+from odoo.addons.account.tests.common import AccountTestInvoicingCommon
+from odoo.exceptions import AccessError
+from odoo.tests import tagged
+from odoo.tests.common import new_test_user
+
+
+@tagged("post_install", "-at_install")
+class TestCobranza(AccountTestInvoicingCommon):
+
+    def _new_invoice(self, overdue=True):
+        today = fields.Date.today()
+        invoice = self.init_invoice("out_invoice", amounts=[10000], taxes=[], invoice_date=today - timedelta(days=5))
+        if not overdue:
+            invoice.invoice_payment_term_id = self.env["account.payment.term"].create({
+                "name": "10 días",
+                "line_ids": [Command.create({"value": "percent", "value_amount": 100, "nb_days": 10})],
+            })
+        invoice.action_post()
+        return invoice.sudo()
+
+    def _pay(self, invoice, amount):
+        wizard = self.env["account.payment.register"].with_context(
+            active_model="account.move", active_ids=invoice.ids,
+        ).create({"amount": amount, "payment_date": fields.Date.today()})
+        return wizard._create_payments()
+
+    def test_vencimiento_traslados_y_desconciliacion(self):
+        invoice = self._new_invoice()
+        with patch.object(type(invoice), "_fdc_accepted", return_value=True):
+            invoice._fdc_sync()
+            original = invoice.cobranza_current_id
+            self.assertEqual(original.stage_id.id, invoice._fdc_stage("overdue"))
+            self._pay(invoice, 4000)
+            invoice._fdc_sync()
+            first = invoice.cobranza_current_id
+            self.assertEqual(first.parent_id, original)
+            self.assertEqual(first.amount_initial, 6000)
+            self.assertEqual(original.amount_paid, 4000)
+            self.assertEqual(original.amount_transferred, 6000)
+            invoice._fdc_sync()
+            self.assertEqual(invoice.cobranza_count, 2)
+            self._pay(invoice, 2000)
+            invoice._fdc_sync()
+            second = invoice.cobranza_current_id
+            self.assertEqual(second.parent_id, first)
+            self.assertEqual(second.root_id, original)
+            self.assertEqual(second.amount_initial, 4000)
+            payment = self._pay(invoice, 4000)
+            invoice._fdc_sync()
+            self.assertFalse(invoice.cobranza_current_id)
+            self.assertEqual(second.stage_id.id, invoice._fdc_stage("paid"))
+            payment.move_id.line_ids.remove_move_reconcile()
+            invoice._fdc_sync()
+            self.assertEqual(invoice.cobranza_current_id, second)
+            self.assertEqual(second.stage_id.id, invoice._fdc_stage("overdue"))
+            self.assertEqual(second.amount_operational, 4000)
+            self.assertEqual(original.amount_paid, 4000)
+
+    def test_descartar_pago_antes_del_vencimiento(self):
+        invoice = self._new_invoice(overdue=False)
+        with patch.object(type(invoice), "_fdc_accepted", return_value=True):
+            invoice._fdc_sync()
+            record = invoice.cobranza_current_id
+            payment = self._pay(invoice, 10000)
+            invoice._fdc_sync()
+            self.assertFalse(invoice.cobranza_current_id)
+            payment.move_id.line_ids.remove_move_reconcile()
+            invoice._fdc_sync()
+            self.assertEqual(invoice.cobranza_current_id, record)
+            self.assertEqual(record.stage_id.id, invoice._fdc_stage("new"))
+
+    def test_sunat_requiere_cdr_aceptado(self):
+        invoice = self._new_invoice()
+        invoice.company_id.l10n_pe_edi_test_env = False
+        self.assertFalse(invoice._fdc_accepted())
+        edi_format = self.env["account.edi.format"].search([("code", "=", "pe_ubl_2_1")], limit=1)
+        document = self.env["account.edi.document"].create({
+            "move_id": invoice.id, "edi_format_id": edi_format.id, "state": "sent",
+        })
+        self.assertFalse(invoice._fdc_accepted())
+        for code, expected in (("2324", False), ("0", True)):
+            content = BytesIO()
+            with ZipFile(content, "w") as archive:
+                archive.writestr("CDR-TEST.xml", f"<Response><ResponseCode>{code}</ResponseCode></Response>")
+            document.attachment_id = self.env["ir.attachment"].create({
+                "name": "CDR.zip", "raw": content.getvalue(),
+            })
+            self.assertEqual(invoice._fdc_accepted(), expected)
+        invoice.company_id.l10n_pe_edi_test_env = True
+        self.assertFalse(invoice._fdc_accepted())
+
+    def test_documentos_y_aplicacion_de_conceptos(self):
+        invoice = self._new_invoice()
+        invoice.write({"tiene_retencion": True, "l10n_pe_edi_operation_type": "1001"})
+        with patch.object(type(invoice), "_get_detraccion_amount_company_currency", return_value=1200):
+            invoice._fdc_update_concepts({})
+        self.assertEqual(set(invoice.fdc_concepto_ids.mapped("kind")), {"retencion", "detraccion"})
+        detraccion = invoice.fdc_concepto_ids.filtered(lambda item: item.kind == "detraccion")
+        detraccion.document_number = "12345"
+        self.assertEqual(detraccion.state, "received")
+        detraccion.amount_applied = 500
+        self.assertEqual(detraccion.state, "partial")
+        detraccion.amount_applied = 1200
+        self.assertEqual(detraccion.state, "applied")
+        detraccion.amount_applied = 0
+        self.assertEqual(detraccion.state, "received")
+
+
+    def _accept_cdr(self, invoice):
+        invoice.company_id.l10n_pe_edi_test_env = False
+        edi_format = self.env["account.edi.format"].sudo().search([("code", "=", "pe_ubl_2_1")], limit=1)
+        xml_file = BytesIO()
+        with ZipFile(xml_file, "w") as archive:
+            archive.writestr("CDR-TEST.xml", "<Response><ResponseCode>0</ResponseCode></Response>")
+        attachment = self.env["ir.attachment"].sudo().create({"name": "CDR.zip", "raw": xml_file.getvalue()})
+        document = invoice.edi_document_ids.filtered(lambda doc: doc.edi_format_id == edi_format)
+        if document:
+            document.write({"state": "sent", "attachment_id": attachment.id})
+        else:
+            self.env["account.edi.document"].sudo().create({
+                "move_id": invoice.id, "edi_format_id": edi_format.id, "state": "sent",
+                "attachment_id": attachment.id,
+            })
+
+    def test_sincronizar_facturas_incluye_pagadas(self):
+        invoice = self._new_invoice()
+        pending = self._new_invoice()
+        self._accept_cdr(invoice)
+        self._pay(invoice, 10000)
+        admin = self.env.user.sudo()
+        admin.group_ids = [Command.link(self.env.ref("custom_cobranzas_fdc.group_admin").id)]
+        for unused in range(2):
+            wizard = self.env["fdc.cobranza.sync"].create({"company_id": invoice.company_id.id})
+            wizard.action_preview()
+            self.assertEqual(wizard.state, "preview")
+            wizard.action_sync()
+            self.assertEqual(wizard.state, "done")
+        self.assertEqual(invoice.cobranza_count, 1)
+        self.assertFalse(invoice.cobranza_current_id)
+        self.assertEqual(invoice.cobranza_ids.close_reason, "paid")
+        self.assertFalse(pending.cobranza_ids)
+
+    def test_regularizacion_de_pago_historico(self):
+        invoice = self._new_invoice()
+        with patch.object(type(invoice), "_fdc_accepted", return_value=True):
+            payment = self._pay(invoice, 4000)
+            invoice._fdc_sync()
+            original = invoice.cobranza_current_id.parent_id
+            payment.move_id.line_ids.remove_move_reconcile()
+            invoice._fdc_sync()
+            self.assertEqual(invoice.cobranza_current_id.amount_operational, 10000)
+            self.assertTrue(invoice.cobranza_current_id.needs_regularization)
+            self.assertEqual(original.amount_paid, 4000)
+            self.assertEqual(invoice.cobranza_count, 2)
+
+    def test_nota_de_credito_total_archiva(self):
+        invoice = self._new_invoice()
+        with patch.object(type(invoice), "_fdc_accepted", return_value=True):
+            invoice._fdc_sync()
+            collection = invoice.cobranza_current_id
+            refund = invoice._reverse_moves(cancel=True)
+            self.assertTrue(invoice.currency_id.is_zero(invoice.amount_residual))
+            invoice._fdc_sync()
+            self.assertFalse(invoice.cobranza_current_id)
+            self.assertTrue(collection.is_reversed)
+            self.assertFalse(collection.active)
+            self.assertEqual(collection.credit_note_ids, refund)
+
+    def test_permisos_asignacion_y_compania(self):
+        invoice = self._new_invoice()
+        with patch.object(type(invoice), "_fdc_accepted", return_value=True):
+            invoice._fdc_sync()
+        collection = invoice.cobranza_current_id
+        role = "custom_cobranzas_fdc.group_user"
+        owner = new_test_user(self.env, login="gestor_asignado", groups=role,
+                              company_id=invoice.company_id.id, company_ids=[Command.set(invoice.company_id.ids)])
+        other_company = self.env["res.company"].sudo().create({"name": "Compañía QA de cobranzas"})
+        supervisor = new_test_user(
+            self.env, login="supervisor_otra_cia", groups="custom_cobranzas_fdc.group_supervisor",
+            company_id=other_company.id, company_ids=[Command.set(other_company.ids)],
+        )
+        collection.user_id = owner
+        assigned = collection.with_user(owner).with_context(allowed_company_ids=invoice.company_id.ids)
+        assigned.check_access("read")
+        with self.assertRaises(AccessError):
+            collection.with_user(supervisor).with_context(allowed_company_ids=other_company.ids).check_access("read")
+
+    def test_panel_filtra_cartera_por_moneda(self):
+        invoice = self._new_invoice()
+        with patch.object(type(invoice), "_fdc_accepted", return_value=True):
+            invoice._fdc_sync()
+        self.env.user.sudo().group_ids = [Command.link(self.env.ref("custom_cobranzas_fdc.group_supervisor").id)]
+        dashboard = self.env["fdc.cobranza.dashboard"]
+        data = dashboard.get_dashboard_data(invoice.company_id.id, invoice.currency_id.id)
+        self.assertEqual(data["totals"]["invoice_count"], 1)
+        self.assertEqual(data["totals"]["amount_due"], 10000)
+        self.assertEqual(data["totals"]["amount_overdue"], 10000)
+        self.assertFalse(data["can_sync"])
+        with self.assertRaises(AccessError):
+            dashboard.get_dashboard_report("sync", invoice.company_id.id, invoice.currency_id.id)
+        other_currency = self.env.ref("base.EUR") if invoice.currency_id != self.env.ref("base.EUR") else self.env.ref("base.USD")
+        other_currency.sudo().active = True
+        filtered = dashboard.get_dashboard_data(invoice.company_id.id, other_currency.id)
+        self.assertEqual(filtered["totals"]["invoice_count"], 0)
+        self.assertEqual(filtered["totals"]["amount_due"], 0)
+        report = dashboard.get_dashboard_report("debt", invoice.company_id.id, invoice.currency_id.id)
+        self.assertIn(("currency_id", "=", invoice.currency_id.id), report["domain"])

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="custom_cobranzas_fdc.CobranzaDashboard">
+        <main class="o_fdc_dashboard h-100 overflow-auto" t-att-aria-busy="state.loading">
+            <t t-if="state.data">
+                <t t-set="data" t-value="state.data"/>
+                <t t-set="totals" t-value="data.totals"/>
+                <header class="o_fdc_dashboard_header">
+                    <h1>Panel de cobranzas</h1>
+                    <div class="o_fdc_filters">
+                        <label>Compañía
+                            <select class="form-select" t-on-change="changeCompany" t-att-disabled="state.loading">
+                                <option t-foreach="data.companies" t-as="company" t-key="company.id"
+                                        t-att-value="company.id" t-att-selected="company.id === data.company_id"
+                                        t-esc="company.name"/>
+                            </select>
+                        </label>
+                        <label>Moneda
+                            <select class="form-select" t-on-change="changeCurrency" t-att-disabled="state.loading">
+                                <option t-foreach="data.currencies" t-as="currency" t-key="currency.id"
+                                        t-att-value="currency.id" t-att-selected="currency.id === data.currency_id"
+                                        t-esc="currency.name"/>
+                            </select>
+                        </label>
+                        <button class="btn btn-secondary align-self-end" t-on-click="refresh" t-att-disabled="state.loading">
+                            <i class="fa fa-refresh me-1" aria-hidden="true"/> Actualizar
+                        </button>
+                    </div>
+                </header>
+                <div t-if="!totals.invoice_count" class="alert alert-info" role="status">
+                    No hay facturas sincronizadas para esta compañía y moneda.
+                    <button t-if="data.can_sync" class="btn btn-link p-0 ms-2" t-on-click="() => this.openReport('sync')">
+                        Sincronizar Facturas
+                    </button>
+                </div>
+                <t t-else="">
+                    <section class="o_fdc_kpi_grid" aria-label="Indicadores financieros">
+                        <article class="o_fdc_card"><span>Saldo por cobrar</span><strong t-esc="money(totals.amount_due)"/></article>
+                        <article class="o_fdc_card"><span>Deuda vencida</span><strong t-esc="money(totals.amount_overdue)"/></article>
+                        <article class="o_fdc_card"><span>Deuda por vencer</span><strong t-esc="money(totals.amount_future)"/></article>
+                        <article class="o_fdc_card"><span>Cobrado este mes</span><strong t-esc="money(totals.amount_collected)"/></article>
+                    </section>
+                    <div class="o_fdc_detail_grid">
+                        <section class="o_fdc_card">
+                            <h2>Antigüedad por cuota</h2>
+                            <dl>
+                                <dt>Por vencer</dt><dd t-esc="money(totals.amount_future)"/>
+                                <dt>1 a 30 días</dt><dd t-esc="money(totals.bucket_30)"/>
+                                <dt>31 a 60 días</dt><dd t-esc="money(totals.bucket_60)"/>
+                                <dt>61 a 90 días</dt><dd t-esc="money(totals.bucket_90)"/>
+                                <dt>91 a 120 días</dt><dd t-esc="money(totals.bucket_120)"/>
+                                <dt>Más de 120 días</dt><dd t-esc="money(totals.bucket_older)"/>
+                            </dl>
+                        </section>
+                        <section class="o_fdc_card">
+                            <h2>Facturas por etapa</h2>
+                            <dl>
+                                <dt>Nuevas</dt><dd t-esc="number(totals.new_count)"/>
+                                <dt>Vencidas</dt><dd t-esc="number(totals.overdue_count)"/>
+                                <dt>En seguimiento</dt><dd t-esc="number(totals.followup_count)"/>
+                                <dt>Pagadas parcialmente</dt><dd t-esc="number(totals.partial_count)"/>
+                                <dt>Pagadas</dt><dd t-esc="number(totals.paid_count)"/>
+                                <dt>Facturas únicas</dt><dd t-esc="number(totals.invoice_count)"/>
+                            </dl>
+                        </section>
+                        <section class="o_fdc_card">
+                            <h2>Actividad</h2>
+                            <dl>
+                                <dt>Cobranzas vigentes</dt><dd t-esc="number(totals.current_count)"/>
+                                <dt>Cobranzas históricas</dt><dd t-esc="number(totals.historical_count)"/>
+                                <dt>Originales</dt><dd t-esc="number(totals.original_count)"/>
+                                <dt>Derivadas</dt><dd t-esc="number(totals.derived_count)"/>
+                                <dt>Compromisos pendientes</dt><dd t-esc="number(totals.promise_count)"/>
+                                <dt>Compromisos incumplidos</dt><dd t-esc="number(totals.missed_count)"/>
+                                <dt>Actividades pendientes</dt><dd t-esc="number(totals.activity_count)"/>
+                            </dl>
+                        </section>
+                    </div>
+                    <nav class="o_fdc_reports" aria-label="Reportes de cobranzas">
+                        <button class="btn btn-secondary" t-on-click="() => this.openReport('debt')">Distribución de deuda</button>
+                        <button class="btn btn-secondary" t-on-click="() => this.openReport('customer')">Deuda por cliente</button>
+                        <button class="btn btn-secondary" t-on-click="() => this.openReport('user')">Deuda por responsable</button>
+                        <button class="btn btn-secondary" t-on-click="() => this.openReport('pivot')">Tabla dinámica</button>
+                        <button class="btn btn-secondary" t-on-click="() => this.openReport('monthly')">Evolución mensual</button>
+                    </nav>
+                </t>
+            </t>
+        </main>
+    </t>
+</templates>
+

@@ -1,0 +1,79 @@
+.o_fdc_dashboard {
+    padding: clamp(1rem, 3vw, 2rem);
+    font-variant-numeric: tabular-nums;
+
+    .o_fdc_dashboard_header,
+    .o_fdc_filters,
+    .o_fdc_reports {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .75rem;
+    }
+
+    .o_fdc_dashboard_header {
+        justify-content: space-between;
+        align-items: end;
+        margin-bottom: 1.5rem;
+
+        h1 {
+            margin: 0;
+            font-size: 1.65rem;
+            font-weight: 600;
+        }
+    }
+
+    .o_fdc_filters label {
+        min-width: 8rem;
+    }
+
+    .o_fdc_kpi_grid,
+    .o_fdc_detail_grid {
+        display: grid;
+        gap: 1rem;
+        margin-bottom: 1rem;
+    }
+
+    .o_fdc_kpi_grid {
+        grid-template-columns: repeat(auto-fit, minmax(unquote("min(100%, 13rem)"), 1fr));
+    }
+
+    .o_fdc_detail_grid {
+        grid-template-columns: repeat(auto-fit, minmax(unquote("min(100%, 17rem)"), 1fr));
+    }
+
+    .o_fdc_card {
+        padding: 1rem 1.125rem;
+        background: var(--bs-body-bg);
+        border: 1px solid var(--bs-border-color, #a8a8a855);
+        border-radius: .65rem;
+
+        h2 {
+            margin-bottom: .8rem;
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        strong {
+            display: block;
+            font-size: 1.65rem;
+            margin-top: .25rem;
+        }
+
+        dl {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            margin: 0;
+            gap: .45rem .75rem;
+        }
+
+        dt {
+            font-weight: 400;
+        }
+
+        dd {
+            text-align: end;
+            margin: 0;
+        }
+    }
+}
+
