@@ -194,15 +194,127 @@
     }
 }
 
-.o_fdc_kanban_balance {
-    margin: .5rem 0 .25rem;
-    padding: .5rem;
-    border-radius: .35rem;
-    background: #12878022;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: .25rem;
+.o_fdc_collection_kanban {
+    --fdc-kanban-accent: #128780;
+    --fdc-kanban-track: #12878026;
+
+    .o_fdc_kanban_card {
+        display: grid;
+        gap: .7rem;
+        min-width: 0;
+        color: var(--bs-body-color);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .o_fdc_kanban_header,
+    .o_fdc_kanban_balance,
+    .o_fdc_kanban_footer,
+    .o_fdc_kanban_assignment {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: .35rem .55rem;
+    }
+
+    .o_fdc_kanban_header {
+        justify-content: space-between;
+        align-items: flex-start;
+    }
+
+    .o_fdc_kanban_title {
+        flex: 1 1 11rem;
+        min-width: 0;
+    }
+
+    .o_fdc_kanban_customer {
+        display: block;
+        font-size: 1.02rem;
+        overflow-wrap: anywhere;
+    }
+
+    .o_fdc_kanban_reference {
+        color: var(--bs-secondary-color, inherit);
+        font-size: .8rem;
+    }
+
+    .o_fdc_kanban_reference {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .2rem .35rem;
+        margin-top: .2rem;
+    }
+
+    .o_fdc_kanban_chip {
+        padding: .18rem .45rem;
+        border-radius: .35rem;
+        background: var(--fdc-kanban-track);
+        font-size: .75rem;
+        font-weight: 600;
+
+        &.o_fdc_kanban_chip_muted {
+            background: var(--bs-secondary-bg, #8883);
+        }
+
+        &.o_fdc_kanban_chip_late {
+            background: #d7574833;
+        }
+    }
+
+    .o_fdc_kanban_balance {
+        justify-content: space-between;
+        border-inline-start: 3px solid var(--fdc-kanban-accent);
+        border-radius: .4rem;
+        background: var(--fdc-kanban-track);
+        padding: .48rem .55rem;
+
+        strong {
+            font-size: 1.17rem;
+            margin-inline-start: auto;
+        }
+    }
+
+    .o_fdc_kanban_late .o_fdc_kanban_balance {
+        border-inline-start-color: #d75748;
+    }
+
+    .o_fdc_kanban_dates {
+        font-size: .8rem;
+    }
+
+    .o_fdc_kanban_progress {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: .25rem;
+
+        > progress {
+            width: 100%;
+            height: .35rem;
+            grid-column: 1 / -1;
+            accent-color: var(--fdc-kanban-accent);
+        }
+    }
+
+    .o_fdc_kanban_dates {
+        font-size: .8rem;
+        display: grid;
+        gap: .28rem;
+
+        > div {
+            display: grid;
+            grid-template-columns: 1.05em 1fr auto;
+            align-items: baseline;
+            gap: .42rem;
+        }
+    }
+
+    .o_fdc_kanban_footer {
+        border-top: 1px solid var(--bs-border-color, #8884);
+        padding-top: .5rem;
+    }
+
+    .o_fdc_kanban_assignment {
+        margin-inline-start: auto;
+    }
 }
 
 .o_fdc_dashboard {
