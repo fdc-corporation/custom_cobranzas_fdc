@@ -44,7 +44,7 @@
                     <t t-name="card">
                         <div class="o_fdc_kanban_card"
                              t-att-class="{'o_fdc_kanban_late': record.is_overdue.raw_value and !record.is_closed.raw_value}">
-                            <header class="o_fdc_kanban_header">
+                            <div class="o_fdc_kanban_header">
                                 <div class="o_fdc_kanban_title">
                                     <strong class="o_fdc_kanban_customer"><field name="partner_id"/></strong>
                                     <div class="o_fdc_kanban_reference">
@@ -56,7 +56,7 @@
                                 <span t-elif="record.is_overdue.raw_value" class="o_fdc_kanban_chip o_fdc_kanban_chip_late">
                                     <field name="days_overdue"/> días de atraso
                                 </span>
-                            </header>
+                            </div>
                             <div class="o_fdc_kanban_balance">
                                 <span t-if="record.is_closed.raw_value">Saldo al cierre</span>
                                 <span t-else="">Saldo pendiente</span>
