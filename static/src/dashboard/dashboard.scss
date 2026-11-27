@@ -436,3 +436,39 @@
         border-color: #12878065;
     }
 }
+
+.o_fdc_collection_tabs {
+    .o_fdc_tab_grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(unquote("min(100%, 22rem)"), 1fr));
+        align-items: start;
+        gap: .75rem;
+    }
+
+    .o_fdc_tab_section {
+        min-width: 0;
+        margin: .75rem 0 0;
+        padding: .85rem 1rem;
+        border: 1px solid var(--bs-border-color, #a8a8a855);
+        border-radius: .45rem;
+
+        h3 {
+            margin: 0 0 .65rem;
+            font-size: .95rem;
+            font-weight: 600;
+        }
+
+        .o_group {
+            margin-bottom: 0;
+        }
+    }
+
+    .o_fdc_tab_heading {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: .5rem;
+        margin-bottom: .5rem;
+    }
+}

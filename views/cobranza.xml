@@ -165,57 +165,175 @@
                         <field name="user_id" groups="custom_cobranzas_fdc.group_supervisor" readonly="is_closed"/>
                     </group>
                     <field name="is_current" invisible="1"/>
-                    <notebook>
-                        <page string="Gestiones">
-                            <field name="seguimiento_ids" readonly="1">
-                                <list>
-                                    <field name="date"/>
-                                    <field name="tipo_id"/>
-                                    <field name="motivo_id" optional="show"/>
-                                    <field name="result"/>
-                                    <field name="next_date"/>
-                                    <field name="user_id" optional="hide"/>
-                                    <field name="notes" optional="hide"/>
-                                </list>
-                            </field>
+                    <notebook class="o_fdc_collection_tabs">
+                        <page string="Gestiones" name="gestiones">
+                            <section class="o_fdc_tab_section">
+                                <h3>Gestiones registradas</h3>
+                                <p class="text-muted mb-0" invisible="seguimiento_ids">Aún no hay gestiones para esta cobranza.</p>
+                                <field name="seguimiento_ids" readonly="1" invisible="not seguimiento_ids">
+                                    <list>
+                                        <field name="date"/>
+                                        <field name="tipo_id"/>
+                                        <field name="motivo_id" optional="show"/>
+                                        <field name="result"/>
+                                        <field name="next_date"/>
+                                        <field name="user_id" optional="hide"/>
+                                        <field name="notes" optional="hide"/>
+                                    </list>
+                                </field>
+                            </section>
                         </page>
-                        <page string="Importes">
-                            <group>
-                                <group string="Factura">
-                                    <field name="company_id" readonly="1"/>
-                                    <field name="currency_id" readonly="1"/>
-                                    <field name="invoice_date" readonly="1"/>
-                                    <field name="invoice_user_id" readonly="1"/>
-                                    <field name="invoice_amount_total" readonly="1"/>
-                                    <field name="invoice_amount_residual" readonly="1"/>
-                                    <field name="payment_state" readonly="1"/>
-                                </group>
-                                <group string="Esta cobranza">
-                                    <field name="amount_initial" readonly="1"/>
-                                    <field name="amount_paid" readonly="1"/>
-                                    <field name="amount_adjusted" readonly="1"/>
-                                    <field name="payment_percentage" readonly="1"/>
-                                    <field name="payment_date" readonly="1"/>
-                                </group>
-                            </group>
-                        </page>
-                        <page string="Contactos"><group><field name="contact_id" readonly="is_closed"/><field name="accounting_contact_id" readonly="is_closed"/><field name="treasury_contact_id" readonly="is_closed"/><field name="contact_ruc" readonly="is_closed"/><field name="contact_email" readonly="is_closed"/><field name="contact_extra_emails" readonly="is_closed"/><field name="contact_phone" readonly="is_closed"/><field name="contact_mobile" readonly="is_closed"/><field name="contact_job" readonly="is_closed"/></group></page>
-                        <page string="Compromisos"><field name="compromiso_ids" readonly="is_closed">
-                            <list editable="bottom"><field name="date" /><field name="amount" /><field name="state" /><field name="notes" /><field name="currency_id" column_invisible="True"/></list>
-                        </field></page>
-                        <page string="Retención y detracción"><button name="action_concepts" type="object" string="Gestionar comprobantes y seguimiento" class="btn-secondary"/><field name="concepto_ids" readonly="1">
-                            <list><field name="kind" /><field name="state" /><field name="amount_expected" /><field name="amount_applied" /><field name="amount_pending" /><field name="document_number" /><field name="next_date" /><field name="user_id" /><field name="currency_id" column_invisible="True"/></list>
-                        </field></page>
-                        <page string="Historial de la factura">
-                            <p class="text-muted" invisible="not parent_id">
-                                Esta cobranza continúa con el saldo pendiente de la misma factura.
-                            </p>
-                            <div class="d-flex flex-wrap gap-2 mb-2">
-                                <button name="action_parent" type="object" string="Cobranza anterior" class="btn-secondary" invisible="not parent_id"/>
-                                <button name="action_root" type="object" string="Cobranza original" class="btn-secondary" invisible="not root_id"/>
-                                <button name="action_children" type="object" string="Cobranzas siguientes" class="btn-secondary" invisible="not child_ids"/>
+
+                        <page string="Importes" name="importes">
+                            <div class="o_fdc_tab_grid">
+                                <section class="o_fdc_tab_section">
+                                    <h3>Importes de la factura</h3>
+                                    <group>
+                                        <field name="invoice_amount_total" readonly="1"/>
+                                        <field name="invoice_amount_residual" readonly="1"/>
+                                        <field name="payment_state" readonly="1"/>
+                                    </group>
+                                </section>
+                                <section class="o_fdc_tab_section">
+                                    <h3>Importes de esta cobranza</h3>
+                                    <group>
+                                        <field name="amount_initial" readonly="1"/>
+                                        <field name="amount_paid" readonly="1"/>
+                                        <field name="amount_adjusted" readonly="1" invisible="not amount_adjusted"/>
+                                        <field name="payment_percentage" readonly="1"/>
+                                        <field name="payment_date" readonly="1" invisible="not payment_date"/>
+                                    </group>
+                                </section>
                             </div>
-                            <group><field name="collection_type" readonly="1"/><field name="parent_id" readonly="1"/><field name="root_id" readonly="1"/><field name="amount_transferred" readonly="1"/><field name="generation_date" readonly="1"/><field name="generation_reason" readonly="1"/><field name="closed_date" readonly="1"/><field name="close_reason" readonly="1"/><field name="is_reversed" readonly="1"/><field name="reversal_date" readonly="1"/><field name="needs_regularization" readonly="1"/><field name="credit_note_ids" readonly="1"/><field name="child_ids" readonly="1"/></group></page>
+                            <section class="o_fdc_tab_section">
+                                <h3>Datos de emisión</h3>
+                                <group>
+                                    <group>
+                                        <field name="company_id" readonly="1"/>
+                                        <field name="currency_id" readonly="1"/>
+                                    </group>
+                                    <group>
+                                        <field name="invoice_date" readonly="1"/>
+                                        <field name="invoice_user_id" readonly="1"/>
+                                    </group>
+                                </group>
+                            </section>
+                        </page>
+
+                        <page string="Contactos" name="contactos">
+                            <div class="o_fdc_tab_grid">
+                                <section class="o_fdc_tab_section">
+                                    <h3>Personas de contacto</h3>
+                                    <group>
+                                        <field name="contact_id" readonly="is_closed"/>
+                                        <field name="contact_job" readonly="is_closed"/>
+                                        <field name="accounting_contact_id" readonly="is_closed"/>
+                                        <field name="treasury_contact_id" readonly="is_closed"/>
+                                        <field name="contact_ruc" readonly="is_closed"/>
+                                    </group>
+                                </section>
+                                <section class="o_fdc_tab_section">
+                                    <h3>Canales de comunicación</h3>
+                                    <group>
+                                        <field name="contact_email" widget="email" readonly="is_closed"/>
+                                        <field name="contact_extra_emails" readonly="is_closed"/>
+                                        <field name="contact_phone" widget="phone" readonly="is_closed"/>
+                                        <field name="contact_mobile" widget="phone" readonly="is_closed"/>
+                                    </group>
+                                </section>
+                            </div>
+                        </page>
+
+                        <page string="Compromisos" name="compromisos">
+                            <section class="o_fdc_tab_section">
+                                <h3>Compromisos de pago</h3>
+                                <p class="text-muted mb-0" invisible="compromiso_ids or not is_closed">No hay compromisos registrados para esta cobranza.</p>
+                                <field name="compromiso_ids" readonly="is_closed" invisible="is_closed and not compromiso_ids">
+                                    <list editable="bottom" decoration-success="state == 'done'">
+                                        <field name="date"/>
+                                        <field name="amount"/>
+                                        <field name="state"/>
+                                        <field name="notes"/>
+                                        <field name="currency_id" column_invisible="True"/>
+                                    </list>
+                                </field>
+                            </section>
+                        </page>
+
+                        <page string="Retención y detracción" name="conceptos">
+                            <section class="o_fdc_tab_section">
+                                <div class="o_fdc_tab_heading">
+                                    <h3>Conceptos de la factura</h3>
+                                    <button name="action_concepts" type="object" string="Gestionar comprobantes y seguimiento"
+                                            class="btn-secondary" invisible="not concepto_ids"/>
+                                </div>
+                                <p class="text-muted mb-0" invisible="concepto_ids">No hay seguimientos de retención ni detracción para esta factura.</p>
+                                <field name="concepto_ids" readonly="1" invisible="not concepto_ids">
+                                    <list>
+                                        <field name="kind"/>
+                                        <field name="state" widget="badge" decoration-success="state == 'applied'"
+                                               decoration-warning="state in ('pending', 'partial')" decoration-danger="state == 'review'"/>
+                                        <field name="amount_expected" string="Esperado"/>
+                                        <field name="amount_applied" string="Aplicado"/>
+                                        <field name="amount_pending" string="Pendiente"/>
+                                        <field name="document_number" optional="show"/>
+                                        <field name="next_date" optional="hide"/>
+                                        <field name="user_id" optional="hide"/>
+                                        <field name="currency_id" column_invisible="True"/>
+                                    </list>
+                                </field>
+                            </section>
+                        </page>
+
+                        <page string="Historial de la factura" name="historial">
+                            <div class="o_fdc_tab_grid">
+                                <section class="o_fdc_tab_section">
+                                    <h3>Origen de esta cobranza</h3>
+                                    <group>
+                                        <field name="collection_type" readonly="1"/>
+                                        <field name="generation_date" readonly="1"/>
+                                        <field name="generation_reason" readonly="1"/>
+                                    </group>
+                                </section>
+                                <section class="o_fdc_tab_section" invisible="not is_closed and not is_reversed and not needs_regularization">
+                                    <h3>Cierre y revisión</h3>
+                                    <group>
+                                        <field name="closed_date" readonly="1" invisible="not closed_date"/>
+                                        <field name="close_reason" readonly="1" invisible="not close_reason"/>
+                                        <field name="reversal_date" readonly="1" invisible="not is_reversed"/>
+                                    </group>
+                                    <p class="text-warning mb-0" invisible="not needs_regularization">Esta cobranza requiere regularización.</p>
+                                </section>
+                            </div>
+                            <section class="o_fdc_tab_section" invisible="not parent_id and not root_id and not child_ids and not amount_transferred">
+                                <h3>Cobranzas vinculadas</h3>
+                                <p class="text-muted" invisible="not parent_id">Esta cobranza continúa con el saldo pendiente de la misma factura.</p>
+                                <group>
+                                    <group>
+                                        <field name="parent_id" readonly="1" invisible="not parent_id"/>
+                                        <field name="root_id" readonly="1" invisible="not root_id or root_id == parent_id"/>
+                                    </group>
+                                    <group>
+                                        <field name="amount_transferred" readonly="1" invisible="not amount_transferred"/>
+                                    </group>
+                                </group>
+                                <button name="action_children" type="object" string="Ver cobranzas siguientes"
+                                        class="btn-secondary" invisible="not child_ids"/>
+                                <field name="child_ids" invisible="1"/>
+                            </section>
+                            <section class="o_fdc_tab_section" groups="account.group_account_invoice" invisible="not credit_note_ids">
+                                <h3>Notas de crédito aceptadas</h3>
+                                <field name="credit_note_ids" readonly="1">
+                                    <list create="0" edit="0" delete="0">
+                                        <field name="name" string="Nota de crédito"/>
+                                        <field name="invoice_date" string="Emisión"/>
+                                        <field name="currency_id" column_invisible="True"/>
+                                        <field name="amount_total" string="Importe"/>
+                                        <field name="state"/>
+                                    </list>
+                                </field>
+                            </section>
+                        </page>
                     </notebook>
                 </sheet>
                 <chatter/>
