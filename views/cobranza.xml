@@ -40,6 +40,8 @@
                 <field name="next_followup_date"/>
                 <field name="next_promise_date"/>
                 <field name="user_id"/>
+                <field name="has_retention_followup"/>
+                <field name="has_detraction_followup"/>
                 <templates>
                     <t t-name="card">
                         <div class="o_fdc_kanban_card"
@@ -56,6 +58,11 @@
                                 <span t-elif="record.is_overdue.raw_value" class="o_fdc_kanban_chip o_fdc_kanban_chip_late">
                                     <field name="days_overdue"/> días de atraso
                                 </span>
+                            </div>
+                            <div class="o_fdc_concept_tags"
+                                 t-if="record.has_retention_followup.raw_value or record.has_detraction_followup.raw_value">
+                                <span t-if="record.has_retention_followup.raw_value" class="o_fdc_concept_tag o_fdc_retention">Retención</span>
+                                <span t-if="record.has_detraction_followup.raw_value" class="o_fdc_concept_tag o_fdc_detraction">Detracción</span>
                             </div>
                             <div class="o_fdc_kanban_balance">
                                 <span t-if="record.is_closed.raw_value">Saldo al cierre</span>
@@ -122,6 +129,12 @@
                             <span>Factura </span><field name="move_id" readonly="1" nolabel="1"/>
                             <span aria-hidden="true"> · </span><field name="name" readonly="1" nolabel="1"/>
                         </div>
+                    </div>
+                    <field name="has_retention_followup" invisible="1"/>
+                    <field name="has_detraction_followup" invisible="1"/>
+                    <div class="o_fdc_concept_tags mt-2" invisible="not has_retention_followup and not has_detraction_followup">
+                        <span class="o_fdc_concept_tag o_fdc_retention" invisible="not has_retention_followup">Retención</span>
+                        <span class="o_fdc_concept_tag o_fdc_detraction" invisible="not has_detraction_followup">Detracción</span>
                     </div>
                     <div class="alert alert-info mt-3" role="status" invisible="not is_current or not has_pending_activity">
                         Completa o cancela la actividad pendiente en el chatter para registrar otra gestión.
@@ -214,6 +227,12 @@
         <field name="model">fdc.cobranza.concepto</field>
         <field name="arch" type="xml">
             <form string="Retención y detracción" create="0" delete="0">
+                <header>
+                    <field name="can_register_retention" invisible="1"/>
+                    <button name="action_register_retention_payment" type="object"
+                            string="Registrar pago de retención" class="btn-primary"
+                            groups="account.group_account_invoice" invisible="not can_register_retention"/>
+                </header>
                 <sheet>
                     <field name="currency_id" invisible="1"/>
                     <div class="oe_title">
@@ -560,4 +579,14 @@
     <menuitem id="menu_type" parent="menu_settings" action="action_type" sequence="30"/>
     <menuitem id="menu_motivo" parent="menu_settings" action="action_motivo" sequence="40"/>
     <menuitem id="menu_sync_jobs" parent="menu_settings" action="action_sync_jobs" sequence="45"/>
+    <record id="view_register_retention_payment" model="ir.ui.view">
+        <field name="model">account.payment.register</field>
+        <field name="inherit_id" ref="l10n_pe_retencion.account_payment_form__inherit"/>
+        <field name="arch" type="xml">
+            <field name="tipo_pago" position="attributes">
+                <attribute name="readonly">context.get('fdc_retention_concept_id')</attribute>
+                <attribute name="force_save">1</attribute>
+            </field>
+        </field>
+    </record>
 </odoo>

@@ -6,7 +6,7 @@ from zipfile import ZipFile
 from odoo import Command, fields
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
 from odoo.exceptions import AccessError, ValidationError
-from odoo.tests import tagged
+from odoo.tests import Form, tagged
 from odoo.tests.common import new_test_user
 
 
@@ -97,10 +97,17 @@ class TestCobranza(AccountTestInvoicingCommon):
 
     def test_documentos_y_aplicacion_de_conceptos(self):
         invoice = self._new_invoice()
+        with patch.object(type(invoice), "_fdc_accepted", return_value=True):
+            invoice._fdc_sync()
+        collection = invoice.cobranza_current_id
+        self.assertFalse(collection.has_retention_followup)
+        self.assertFalse(collection.has_detraction_followup)
         invoice.write({"tiene_retencion": True, "l10n_pe_edi_operation_type": "1001"})
         with patch.object(type(invoice), "_get_detraccion_amount_company_currency", return_value=1200):
             invoice._fdc_update_concepts({})
         self.assertEqual(set(invoice.fdc_concepto_ids.mapped("kind")), {"retencion", "detraccion"})
+        self.assertTrue(collection.has_retention_followup)
+        self.assertTrue(collection.has_detraction_followup)
         detraccion = invoice.fdc_concepto_ids.filtered(lambda item: item.kind == "detraccion")
         detraccion.document_number = "12345"
         self.assertEqual(detraccion.state, "received")
@@ -337,3 +344,34 @@ class TestCobranza(AccountTestInvoicingCommon):
             invoice._fdc_sync()
             self.assertEqual(collection.amount_residual, 10000)
             self.assertEqual(messages.search_count(domain), 0)
+
+    def test_pago_retencion_desde_su_ficha(self):
+        invoice = self._new_invoice(overdue=False)
+        with patch.object(type(invoice), "_fdc_accepted", return_value=True):
+            invoice._fdc_sync()
+        concepts = self.env["fdc.cobranza.concepto"].sudo()
+        retention = concepts.create({"move_id": invoice.id, "kind": "retencion", "amount_expected": 100})
+        detraction = concepts.create({"move_id": invoice.id, "kind": "detraccion", "amount_expected": 200})
+        self.assertTrue(retention.can_register_retention)
+        self.assertFalse(detraction.can_register_retention)
+        with self.assertRaises(ValidationError):
+            detraction.action_register_retention_payment()
+
+        action = retention.action_register_retention_payment()
+        wizard_model = self.env[action["res_model"]].sudo().with_context(**action["context"])
+        bank = self.company_data["default_journal_bank"].sudo()
+        with patch.object(type(wizard_model), "_get_diario_banco_nacion", return_value=bank):
+            form = Form(wizard_model)
+            self.assertEqual(form.tipo_pago, "retencion")
+            self.assertEqual(form.amount, 100)
+            form.amount = 101
+            wizard = form.save()
+            with self.assertRaises(ValidationError):
+                wizard.action_create_payments()
+            wizard.amount = 40
+            wizard.action_create_payments()
+            applications = invoice._fdc_applications().values()
+            self.assertEqual(sum(event["amount"] for event in applications if event["kind"] == "retencion"), 40)
+            next_action = retention.action_register_retention_payment()
+            next_wizard = self.env[action["res_model"]].sudo().with_context(**next_action["context"])
+            self.assertEqual(Form(next_wizard).amount, 60)

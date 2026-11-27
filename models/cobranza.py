@@ -82,6 +82,8 @@ class Cobranza(models.Model):
     seguimiento_ids = fields.One2many("fdc.cobranza.seguimiento", "cobranza_id", string="Gestiones")
     compromiso_ids = fields.One2many("fdc.cobranza.compromiso", "cobranza_id", string="Compromisos")
     concepto_ids = fields.One2many(related="move_id.fdc_concepto_ids", string="Retención y detracción")
+    has_retention_followup = fields.Boolean(compute="_compute_concept_followups", compute_sudo=True, string="Seguimiento de retención")
+    has_detraction_followup = fields.Boolean(compute="_compute_concept_followups", compute_sudo=True, string="Seguimiento de detracción")
     next_followup_date = fields.Date(compute="_compute_next_dates", string="Próxima actividad")
     next_promise_date = fields.Date(compute="_compute_next_dates", string="Próximo compromiso")
 
@@ -128,6 +130,13 @@ class Cobranza(models.Model):
             raise ValidationError(_("Solo se pueden registrar gestiones en cobranzas vigentes."))
         if any(self.mapped("has_pending_activity")):
             raise ValidationError(_("Completa o cancela la actividad pendiente antes de registrar otra gestión."))
+
+    @api.depends("move_id.fdc_concepto_ids.kind")
+    def _compute_concept_followups(self):
+        for record in self:
+            kinds = set(record.move_id.fdc_concepto_ids.mapped("kind"))
+            record.has_retention_followup = "retencion" in kinds
+            record.has_detraction_followup = "detraccion" in kinds
 
     @api.depends("activity_ids.date_deadline", "compromiso_ids.date", "compromiso_ids.state")
     def _compute_next_dates(self):

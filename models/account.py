@@ -4,6 +4,7 @@ from zipfile import BadZipFile, ZipFile
 from lxml import etree
 
 from odoo import api, fields, models, _
+from odoo.exceptions import ValidationError
 
 
 EDI_FORMAT = "pe_ubl_2_1"
@@ -251,6 +252,49 @@ class AccountPayment(models.Model):
 
 class AccountPaymentRegister(models.TransientModel):
     _inherit = "account.payment.register"
+
+    def _fdc_retention_concept(self, validate_lines=True):
+        self.ensure_one()
+        concept = self.env["fdc.cobranza.concepto"].browse(
+            self.env.context.get("fdc_retention_concept_id")
+        ).exists()
+        if not concept:
+            raise ValidationError(_("El seguimiento de retención ya no está disponible."))
+        concept.check_access("read")
+        if (
+            self.tipo_pago != "retencion" or concept.kind != "retencion"
+            or (validate_lines and (
+                self.line_ids.move_id != concept.move_id
+                or self.line_ids - concept._retention_payment_lines()
+            ))
+        ):
+            raise ValidationError(_("Este asistente solo admite pagos de retención de la factura seleccionada."))
+        return concept
+
+    def _fdc_retention_limit(self, concept):
+        return concept.currency_id._convert(
+            concept._retention_payment_limit(), self.currency_id,
+            concept.company_id, self.payment_date,
+        )
+
+    @api.onchange("tipo_pago")
+    def _onchange_tipo_pago(self):
+        super()._onchange_tipo_pago()
+        if self.env.context.get("fdc_retention_concept_id"):
+            for wizard in self:
+                concept = wizard._fdc_retention_concept(validate_lines=False)
+                wizard.amount = wizard._fdc_retention_limit(concept)
+                wizard.payment_difference_handling = "open"
+
+    def action_create_payments(self):
+        if self.env.context.get("fdc_retention_concept_id"):
+            self.ensure_one()
+            concept = self._fdc_retention_concept()
+            limit = self._fdc_retention_limit(concept)
+            if self.currency_id.compare_amounts(self.amount, 0) <= 0 or self.currency_id.compare_amounts(self.amount, limit) > 0:
+                raise ValidationError(_("El pago debe ser mayor que cero y no puede superar la retención pendiente."))
+            self.payment_difference_handling = "open"
+        return super().action_create_payments()
 
     def _create_payments(self):
         payments = super()._create_payments()

@@ -1,5 +1,5 @@
 from odoo import api, fields, models, _
-from odoo.exceptions import ValidationError
+from odoo.exceptions import AccessError, ValidationError
 
 
 class CobranzaTipo(models.Model):
@@ -128,6 +128,51 @@ class CobranzaConcepto(models.Model):
         ("pending", "Pendiente"), ("received", "Documento recibido"), ("partial", "Aplicado parcialmente"),
         ("applied", "Aplicado"), ("review", "Por revisar"),
     ], compute="_compute_state", store=True, string="Estado")
+
+    can_register_retention = fields.Boolean(compute="_compute_can_register_retention")
+
+    @api.depends("kind", "amount_pending", "move_id.state", "move_id.amount_residual")
+    def _compute_can_register_retention(self):
+        for concept in self:
+            concept.can_register_retention = (
+                concept.kind == "retencion" and concept.move_id.state == "posted"
+                and concept.amount_pending > 0 and concept.move_id.amount_residual > 0
+            )
+
+    def _retention_payment_lines(self):
+        invoice = self.move_id
+        return (invoice.line_ids - invoice._get_1214_lines()).filtered(
+            lambda line: line.account_id.account_type == "asset_receivable" and not line.reconciled
+        )
+
+    def _retention_payment_limit(self):
+        self.ensure_one()
+        invoice = self.move_id
+        applied = sum(
+            entry["amount"] for entry in invoice._fdc_applications().values() if entry["kind"] == "retencion"
+        )
+        receivable = sum(self._retention_payment_lines().mapped("amount_residual_currency"))
+        return max(0.0, min(receivable, self.amount_expected - applied))
+
+    def action_register_retention_payment(self):
+        self.ensure_one()
+        self.check_access("read")
+        if not self.env.user.has_group("account.group_account_invoice"):
+            raise AccessError(_("El registro de pagos requiere permisos de Contabilidad."))
+        invoice = self.move_id
+        invoice.check_access("read")
+        if self.kind != "retencion" or invoice.state != "posted" or invoice.currency_id.is_zero(self._retention_payment_limit()):
+            raise ValidationError(_("No hay un importe de retención disponible para registrar en esta factura."))
+        action = invoice.action_register_payment()
+        action["name"] = _("Registrar pago de retención")
+        action["context"] = {
+            **action.get("context", {}),
+            "active_ids": self._retention_payment_lines().ids,
+            "default_tipo_pago": "retencion",
+            "fdc_retention_concept_id": self.id,
+            "dont_redirect_to_payments": True,
+        }
+        return action
 
     @api.depends("amount_expected", "amount_applied", "currency_id", "document_number", "document", "needs_review")
     def _compute_state(self):

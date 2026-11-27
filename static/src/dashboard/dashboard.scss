@@ -412,3 +412,27 @@
         text-align: start;
     }
 }
+
+.o_fdc_concept_tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
+}
+
+.o_fdc_concept_tag {
+    padding: .18rem .48rem;
+    border-radius: .35rem;
+    border: 1px solid transparent;
+    font-size: .78rem;
+    font-weight: 600;
+
+    &.o_fdc_retention {
+        background: #9961b326;
+        border-color: #9961b365;
+    }
+
+    &.o_fdc_detraction {
+        background: #12878026;
+        border-color: #12878065;
+    }
+}
