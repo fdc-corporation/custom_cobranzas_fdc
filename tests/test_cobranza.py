@@ -311,3 +311,29 @@ class TestCobranza(AccountTestInvoicingCommon):
         self.assertFalse(collection.has_pending_activity)
         followups.create(values)
         self.assertEqual(collection.followup_count, 2)
+
+    def test_sincronizacion_actualiza_importes_sin_avisos_contables(self):
+        invoice = self._new_invoice(overdue=False)
+        phrase = "Se actualizaron las aplicaciones contables de la factura."
+        with patch.object(type(invoice), "_fdc_accepted", return_value=True):
+            invoice._fdc_sync()
+            collection = invoice.cobranza_current_id
+            messages = self.env["mail.message"].sudo()
+            domain = [
+                ("model", "=", collection._name), ("res_id", "=", collection.id),
+                ("body", "ilike", phrase),
+            ]
+            invoice._fdc_sync()
+            self.assertEqual(messages.search_count(domain), 0)
+
+            payment = self._pay(invoice, 4000)
+            invoice._fdc_sync()
+            invoice._fdc_sync()
+            self.assertEqual(collection.amount_residual, 6000)
+            self.assertEqual(messages.search_count(domain), 0)
+
+            payment.move_id.line_ids.remove_move_reconcile()
+            invoice._fdc_sync()
+            invoice._fdc_sync()
+            self.assertEqual(collection.amount_residual, 10000)
+            self.assertEqual(messages.search_count(domain), 0)

@@ -165,9 +165,6 @@ class AccountMove(models.Model):
         own = {key: event for key, event in application.items() if key not in prior}
         paid = sum(event["amount"] for event in own.values() if event["kind"] != "adjustment")
         adjustments = current.amount_initial - paid - residual
-        changed = current.payment_snapshot != own
-        if changed:
-            current.message_post(body=_("Se actualizaron las aplicaciones contables de la factura."))
         current.write({"amount_residual": residual, "amount_paid": paid, "amount_adjusted": adjustments,
                        "payment_snapshot": own, "is_overdue": days > 0 and bool(residual),
                        "days_overdue": days if residual else 0, "credit_note_ids": [(6, 0, notes.ids)]})
