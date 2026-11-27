@@ -190,7 +190,7 @@
                         <page string="Compromisos"><field name="compromiso_ids" readonly="is_closed">
                             <list editable="bottom"><field name="date" /><field name="amount" /><field name="state" /><field name="notes" /><field name="currency_id" column_invisible="True"/></list>
                         </field></page>
-                        <page string="Retención y detracción"><button name="action_concepts" type="object" string="Abrir seguimiento" class="btn-secondary"/><field name="concepto_ids" readonly="1">
+                        <page string="Retención y detracción"><button name="action_concepts" type="object" string="Gestionar comprobantes y seguimiento" class="btn-secondary"/><field name="concepto_ids" readonly="1">
                             <list><field name="kind" /><field name="state" /><field name="amount_expected" /><field name="amount_applied" /><field name="amount_pending" /><field name="document_number" /><field name="next_date" /><field name="user_id" /><field name="currency_id" column_invisible="True"/></list>
                         </field></page>
                         <page string="Historial de la factura">
@@ -210,7 +210,73 @@
         </field>
     </record>
     <record id="view_concept_list" model="ir.ui.view"><field name="model">fdc.cobranza.concepto</field><field name="arch" type="xml"><list><field name="move_id" /><field name="kind" /><field name="state" /><field name="amount_expected" /><field name="amount_applied" /><field name="amount_pending" /><field name="document_number" /><field name="next_date" /><field name="user_id" /><field name="currency_id" /></list></field></record>
-    <record id="view_concept_form" model="ir.ui.view"><field name="model">fdc.cobranza.concepto</field><field name="arch" type="xml"><form><sheet><group><field name="move_id" readonly="1"/><field name="kind" readonly="1"/><field name="state" readonly="1"/><field name="amount_expected" readonly="1"/><field name="amount_applied" readonly="1"/><field name="amount_pending" readonly="1"/><field name="currency_id" readonly="1"/><field name="account_move_ids" readonly="1"/><field name="document_number" /><field name="document_date" /><field name="next_date" /><field name="user_id" /><field name="needs_review" /><field name="document_name" invisible="1"/><field name="document" filename="document_name"/></group></sheet></form></field></record>
+    <record id="view_concept_form" model="ir.ui.view">
+        <field name="model">fdc.cobranza.concepto</field>
+        <field name="arch" type="xml">
+            <form string="Retención y detracción" create="0" delete="0">
+                <sheet>
+                    <field name="currency_id" invisible="1"/>
+                    <div class="oe_title">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <h1 class="mb-0"><field name="kind" readonly="1" nolabel="1"/></h1>
+                            <field name="state" widget="badge" readonly="1" nolabel="1"
+                                   decoration-success="state == 'applied'"
+                                   decoration-info="state == 'received'"
+                                   decoration-warning="state in ('pending', 'partial')"
+                                   decoration-danger="state == 'review'"/>
+                        </div>
+                        <div class="text-muted mt-1">
+                            <span>Factura </span><field name="move_id" readonly="1" nolabel="1"/>
+                            <span aria-hidden="true"> · </span><field name="currency_id" readonly="1" nolabel="1"/>
+                        </div>
+                    </div>
+
+                    <div class="o_fdc_summary mt-3 mb-3">
+                        <div>
+                            <span>Pendiente</span>
+                            <strong><field name="amount_pending" readonly="1" nolabel="1"/></strong>
+                        </div>
+                        <div>
+                            <span>Esperado</span>
+                            <strong><field name="amount_expected" readonly="1" nolabel="1"/></strong>
+                        </div>
+                        <div>
+                            <span>Aplicado en Contabilidad</span>
+                            <strong><field name="amount_applied" readonly="1" nolabel="1"/></strong>
+                        </div>
+                    </div>
+
+                    <group>
+                        <group string="Comprobante o constancia">
+                            <field name="document_number" string="Número de documento"/>
+                            <field name="document_date"/>
+                            <field name="document_name" invisible="1"/>
+                            <field name="document" string="Archivo adjunto" filename="document_name"/>
+                        </group>
+                        <group string="Seguimiento">
+                            <field name="user_id" widget="many2one_avatar_user" options="{'no_create': True}"/>
+                            <field name="next_date"/>
+                            <field name="needs_review"/>
+                        </group>
+                    </group>
+
+                    <group string="Aplicaciones contables" groups="account.group_account_readonly">
+                        <p class="text-muted mb-0" colspan="2" invisible="account_move_ids">
+                            Aún no hay movimientos contables vinculados a este concepto.
+                        </p>
+                        <field name="account_move_ids" readonly="1" nolabel="1" colspan="2" invisible="not account_move_ids">
+                            <list create="0" edit="0" delete="0">
+                                <field name="name" string="Asiento"/>
+                                <field name="date" string="Fecha"/>
+                                <field name="ref" string="Referencia" optional="show"/>
+                                <field name="journal_id" string="Diario" optional="hide"/>
+                            </list>
+                        </field>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
     <record id="view_followup_list" model="ir.ui.view"><field name="model">fdc.cobranza.seguimiento</field><field name="arch" type="xml"><list><field name="date" /><field name="cobranza_id" /><field name="move_id" /><field name="user_id" /><field name="tipo_id" /><field name="motivo_id" /><field name="result" /><field name="next_date" /><field name="notes" /></list></field></record>
     <record id="view_followup_form" model="ir.ui.view">
         <field name="model">fdc.cobranza.seguimiento</field>
