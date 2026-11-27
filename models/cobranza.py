@@ -88,12 +88,52 @@ class Cobranza(models.Model):
     next_promise_date = fields.Date(compute="_compute_next_dates", string="Próximo compromiso")
 
     invoice_count = fields.Integer(compute="_compute_document_counts", string="Facturas")
+    work_order_count = fields.Integer(compute="_compute_work_order_count", string="Órdenes de trabajo")
     credit_note_count = fields.Integer(compute="_compute_document_counts", string="Notas de crédito")
     debit_note_count = fields.Integer(compute="_compute_document_counts", string="Notas de débito")
     history_count = fields.Integer(compute="_compute_management_counts", string="Historial")
     followup_count = fields.Integer(compute="_compute_management_counts", string="Gestiones")
     has_pending_activity = fields.Boolean(compute="_compute_pending_activity", compute_sudo=True, string="Actividad pendiente")
     invoice_state = fields.Selection(related="move_id.state", string="Estado de factura")
+
+    def _linked_work_orders(self):
+        # PMANT stores the invoice on the maintenance request.
+        if "maintenance.request" not in self.env:
+            return None
+        orders = self.env["maintenance.request"].with_context(active_test=False)
+        invoice = orders._fields.get("factura")
+        if not invoice or invoice.type != "many2one" or invoice.comodel_name != "account.move":
+            return None
+        return orders
+
+    @api.depends("move_id", "company_id")
+    @api.depends_context("uid", "company")
+    def _compute_work_order_count(self):
+        orders = self._linked_work_orders()
+        counts = {}
+        if orders is not None and orders.has_access("read"):
+            groups = orders._read_group(
+                [("factura", "in", self.move_id.ids), ("company_id", "in", self.company_id.ids)],
+                ["factura", "company_id"], ["__count"],
+            )
+            counts = {(invoice.id, company.id): count for invoice, company, count in groups}
+        for record in self:
+            record.work_order_count = counts.get((record.move_id.id, record.company_id.id), 0)
+
+    def action_work_orders(self):
+        self.ensure_one()
+        self.check_access("read")
+        orders = self._linked_work_orders()
+        if orders is None:
+            raise ValidationError(_("El vínculo entre facturas y órdenes de trabajo no está disponible."))
+        orders.check_access("read")
+        orders = orders.search([("factura", "=", self.move_id.id), ("company_id", "=", self.company_id.id)])
+        if len(orders) == 1:
+            return {
+                "type": "ir.actions.act_window", "name": _("Orden de trabajo"), "res_model": orders._name,
+                "view_mode": "form", "views": [(False, "form")], "res_id": orders.id,
+            }
+        return self._invoice_action(orders._name, [("id", "in", orders.ids)], _("Órdenes de trabajo"))
 
     @api.depends("move_id", "move_id.reversal_move_ids", "move_id.debit_note_ids")
     def _compute_document_counts(self):

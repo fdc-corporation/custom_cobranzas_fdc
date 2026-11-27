@@ -198,6 +198,22 @@
     --fdc-kanban-accent: #128780;
     --fdc-kanban-track: #12878026;
 
+    .o_kanban_group > .o_kanban_record {
+        margin-block: 0;
+
+        & + .o_kanban_record {
+            margin-block-start: 10px;
+        }
+    }
+
+    .o_kanban_renderer.o_kanban_ungrouped {
+        gap: 10px;
+
+        > .o_kanban_record {
+            margin: 0;
+        }
+    }
+
     .o_fdc_kanban_card {
         display: grid;
         gap: .7rem;

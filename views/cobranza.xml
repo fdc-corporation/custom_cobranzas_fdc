@@ -112,6 +112,9 @@
                 <sheet>
                     <div class="oe_button_box" name="button_box">
                         <button name="action_invoice" type="object" class="oe_stat_button" icon="fa-file-text-o" groups="account.group_account_invoice"><field name="invoice_count" widget="statinfo" string="Facturas"/></button>
+                        <button name="action_work_orders" type="object" class="oe_stat_button" icon="fa-wrench" invisible="not work_order_count">
+                            <field name="work_order_count" widget="statinfo" string="Órdenes de trabajo"/>
+                        </button>
                         <button name="action_payments" type="object" class="oe_stat_button" icon="fa-money" string="Pagos" groups="account.group_account_invoice"/>
                         <button name="action_credit_notes" type="object" class="oe_stat_button" icon="fa-file-text" groups="account.group_account_invoice"><field name="credit_note_count" widget="statinfo" string="Notas de crédito"/></button>
                         <button name="action_debit_notes" type="object" class="oe_stat_button" icon="fa-file-text-o" groups="account.group_account_invoice">
