@@ -104,6 +104,8 @@
                     <button name="action_pay_invoice" type="object" string="Registrar pago"
                             groups="account.group_account_invoice"
                             invisible="invoice_state != 'posted' or invoice_amount_residual &lt;= 0 or payment_state not in ('not_paid', 'partial', 'in_payment')"/>
+                    <button name="action_concepts" type="object" string="Gestionar retenci&#xF3;n y detracci&#xF3;n" invisible="not concepto_ids"/>
+                    <button name="action_children" type="object" string="Ver cobranzas siguientes" invisible="not child_ids"/>
                     <field name="invoice_state" invisible="1"/>
                     <field name="has_pending_activity" invisible="1"/>
                 </header>
@@ -167,20 +169,19 @@
                     <field name="is_current" invisible="1"/>
                     <notebook>
                         <page string="Gestiones" name="gestiones">
-                            <group name="gestiones_registradas" string="Gestiones registradas">
-                                <p invisible="seguimiento_ids" colspan="2">Aún no hay gestiones para esta cobranza.</p>
-                                <field name="seguimiento_ids" readonly="1" invisible="not seguimiento_ids" nolabel="1" colspan="2">
-                                    <list>
-                                        <field name="date"/>
-                                        <field name="tipo_id"/>
-                                        <field name="motivo_id" optional="show"/>
-                                        <field name="result"/>
-                                        <field name="next_date"/>
-                                        <field name="user_id" optional="hide"/>
-                                        <field name="notes" optional="hide"/>
-                                    </list>
-                                </field>
-                            </group>
+                            <separator name="gestiones_registradas" string="Gestiones registradas"/>
+                            <p invisible="seguimiento_ids">Aún no hay gestiones para esta cobranza.</p>
+                            <field name="seguimiento_ids" readonly="1" invisible="not seguimiento_ids" nolabel="1">
+                                <list>
+                                    <field name="date"/>
+                                    <field name="tipo_id"/>
+                                    <field name="motivo_id" optional="show"/>
+                                    <field name="result"/>
+                                    <field name="next_date"/>
+                                    <field name="user_id" optional="hide"/>
+                                    <field name="notes" optional="hide"/>
+                                </list>
+                            </field>
                         </page>
                         <page string="Importes" name="importes">
                             <group name="resumen_importes" col="2">
@@ -226,37 +227,34 @@
                             </group>
                         </page>
                         <page string="Compromisos" name="compromisos">
-                            <group name="compromisos_pago" string="Compromisos de pago">
-                                <p invisible="compromiso_ids or not is_closed" colspan="2">No hay compromisos registrados para esta cobranza.</p>
-                                <field name="compromiso_ids" readonly="is_closed" invisible="is_closed and not compromiso_ids" nolabel="1" colspan="2">
-                                    <list editable="bottom" decoration-success="state == 'done'">
-                                        <field name="date"/>
-                                        <field name="amount"/>
-                                        <field name="state"/>
-                                        <field name="notes"/>
-                                        <field name="currency_id" column_invisible="True"/>
-                                    </list>
-                                </field>
-                            </group>
+                            <separator name="compromisos_pago" string="Compromisos de pago"/>
+                            <p invisible="compromiso_ids or not is_closed">No hay compromisos registrados para esta cobranza.</p>
+                            <field name="compromiso_ids" readonly="is_closed" invisible="is_closed and not compromiso_ids" nolabel="1">
+                                <list editable="bottom" decoration-success="state == 'done'">
+                                    <field name="date"/>
+                                    <field name="amount"/>
+                                    <field name="state"/>
+                                    <field name="notes"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                </list>
+                            </field>
                         </page>
                         <page string="Retención y detracción" name="conceptos">
-                            <group name="conceptos_factura" string="Conceptos de la factura">
-                                <button name="action_concepts" type="object" string="Gestionar comprobantes y seguimiento" invisible="not concepto_ids" colspan="2"/>
-                                <p invisible="concepto_ids" colspan="2">No hay seguimientos de retención ni detracción para esta factura.</p>
-                                <field name="concepto_ids" readonly="1" invisible="not concepto_ids" nolabel="1" colspan="2">
-                                    <list>
-                                        <field name="kind"/>
-                                        <field name="state" widget="badge" decoration-success="state == 'applied'" decoration-warning="state in ('pending', 'partial')" decoration-danger="state == 'review'"/>
-                                        <field name="amount_expected" string="Esperado"/>
-                                        <field name="amount_applied" string="Aplicado"/>
-                                        <field name="amount_pending" string="Pendiente"/>
-                                        <field name="document_number" optional="show"/>
-                                        <field name="next_date" optional="hide"/>
-                                        <field name="user_id" optional="hide"/>
-                                        <field name="currency_id" column_invisible="True"/>
-                                    </list>
-                                </field>
-                            </group>
+                            <separator name="conceptos_factura" string="Conceptos de la factura"/>
+                            <p invisible="concepto_ids">No hay seguimientos de retención ni detracción para esta factura.</p>
+                            <field name="concepto_ids" readonly="1" invisible="not concepto_ids" nolabel="1">
+                                <list>
+                                    <field name="kind"/>
+                                    <field name="state" widget="badge" decoration-success="state == 'applied'" decoration-warning="state in ('pending', 'partial')" decoration-danger="state == 'review'"/>
+                                    <field name="amount_expected" string="Esperado"/>
+                                    <field name="amount_applied" string="Aplicado"/>
+                                    <field name="amount_pending" string="Pendiente"/>
+                                    <field name="document_number" optional="show"/>
+                                    <field name="next_date" optional="hide"/>
+                                    <field name="user_id" optional="hide"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                </list>
+                            </field>
                         </page>
                         <page string="Historial de la factura" name="historial">
                             <group name="origen_y_cierre" col="2">
@@ -281,20 +279,18 @@
                                 <group name="saldo_trasladado">
                                     <field name="amount_transferred" readonly="1" invisible="not amount_transferred"/>
                                 </group>
-                                <button name="action_children" type="object" string="Ver cobranzas siguientes" invisible="not child_ids" colspan="2"/>
                                 <field name="child_ids" invisible="1"/>
                             </group>
-                            <group groups="account.group_account_invoice" invisible="not credit_note_ids" name="notas_credito_aceptadas" string="Notas de crédito aceptadas">
-                                <field name="credit_note_ids" readonly="1" nolabel="1" colspan="2">
-                                    <list create="0" edit="0" delete="0">
-                                        <field name="name" string="Nota de crédito"/>
-                                        <field name="invoice_date" string="Emisión"/>
-                                        <field name="currency_id" column_invisible="True"/>
-                                        <field name="amount_total" string="Importe"/>
-                                        <field name="state"/>
-                                    </list>
-                                </field>
-                            </group>
+                            <separator name="notas_credito_aceptadas" string="Notas de crédito aceptadas" invisible="not credit_note_ids" groups="account.group_account_invoice"/>
+                            <field name="credit_note_ids" readonly="1" nolabel="1" invisible="not credit_note_ids" groups="account.group_account_invoice">
+                                <list create="0" edit="0" delete="0">
+                                    <field name="name" string="Nota de crédito"/>
+                                    <field name="invoice_date" string="Emisión"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                    <field name="amount_total" string="Importe"/>
+                                    <field name="state"/>
+                                </list>
+                            </field>
                         </page>
                     </notebook>
                 </sheet>
@@ -359,19 +355,18 @@
                         </group>
                     </group>
 
-                    <group string="Aplicaciones contables" groups="account.group_account_readonly">
-                        <p class="text-muted mb-0" colspan="2" invisible="account_move_ids">
-                            Aún no hay movimientos contables vinculados a este concepto.
-                        </p>
-                        <field name="account_move_ids" readonly="1" nolabel="1" colspan="2" invisible="not account_move_ids">
-                            <list create="0" edit="0" delete="0">
-                                <field name="name" string="Asiento"/>
-                                <field name="date" string="Fecha"/>
-                                <field name="ref" string="Referencia" optional="show"/>
-                                <field name="journal_id" string="Diario" optional="hide"/>
-                            </list>
-                        </field>
-                    </group>
+                    <separator name="aplicaciones_contables" string="Aplicaciones contables" groups="account.group_account_readonly"/>
+                    <p class="text-muted mb-0" invisible="account_move_ids" groups="account.group_account_readonly">
+                                                Aún no hay movimientos contables vinculados a este concepto.
+                                            </p>
+                    <field name="account_move_ids" readonly="1" nolabel="1" invisible="not account_move_ids" groups="account.group_account_readonly">
+                        <list create="0" edit="0" delete="0">
+                            <field name="name" string="Asiento"/>
+                            <field name="date" string="Fecha"/>
+                            <field name="ref" string="Referencia" optional="show"/>
+                            <field name="journal_id" string="Diario" optional="hide"/>
+                        </list>
+                    </field>
                 </sheet>
             </form>
         </field>
