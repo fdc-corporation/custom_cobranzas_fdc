@@ -85,6 +85,50 @@ class Cobranza(models.Model):
     next_followup_date = fields.Date(compute="_compute_next_dates", string="Próxima actividad")
     next_promise_date = fields.Date(compute="_compute_next_dates", string="Próximo compromiso")
 
+    invoice_count = fields.Integer(compute="_compute_document_counts", string="Facturas")
+    credit_note_count = fields.Integer(compute="_compute_document_counts", string="Notas de crédito")
+    debit_note_count = fields.Integer(compute="_compute_document_counts", string="Notas de débito")
+    history_count = fields.Integer(compute="_compute_management_counts", string="Historial")
+    followup_count = fields.Integer(compute="_compute_management_counts", string="Gestiones")
+    has_pending_activity = fields.Boolean(compute="_compute_pending_activity", compute_sudo=True, string="Actividad pendiente")
+    invoice_state = fields.Selection(related="move_id.state", string="Estado de factura")
+
+    @api.depends("move_id", "move_id.reversal_move_ids", "move_id.debit_note_ids")
+    def _compute_document_counts(self):
+        for record in self:
+            record.invoice_count = len(record.move_id)
+            record.credit_note_count = len(record.move_id.reversal_move_ids.filtered_domain([
+                ("move_type", "=", "out_refund"),
+            ]))
+            record.debit_note_count = len(record.move_id.debit_note_ids)
+
+    @api.depends("move_id.cobranza_ids", "move_id.cobranza_ids.seguimiento_ids")
+    @api.depends_context("uid", "company")
+    def _compute_management_counts(self):
+        move_ids = self.move_id.ids
+        history = self.env["fdc.cobranza"].with_context(active_test=False)._read_group(
+            [("move_id", "in", move_ids)], ["move_id"], ["__count"]
+        )
+        followups = self.env["fdc.cobranza.seguimiento"]._read_group(
+            [("move_id", "in", move_ids)], ["move_id"], ["__count"]
+        )
+        history_counts = {move.id: count for move, count in history}
+        followup_counts = {move.id: count for move, count in followups}
+        for record in self:
+            record.history_count = history_counts.get(record.move_id.id, 0)
+            record.followup_count = followup_counts.get(record.move_id.id, 0)
+
+    @api.depends("activity_ids.active")
+    def _compute_pending_activity(self):
+        for record in self:
+            record.has_pending_activity = bool(record.activity_ids.filtered("active"))
+
+    def _check_followup_available(self):
+        if any(not record.is_current for record in self):
+            raise ValidationError(_("Solo se pueden registrar gestiones en cobranzas vigentes."))
+        if any(self.mapped("has_pending_activity")):
+            raise ValidationError(_("Completa o cancela la actividad pendiente antes de registrar otra gestión."))
+
     @api.depends("activity_ids.date_deadline", "compromiso_ids.date", "compromiso_ids.state")
     def _compute_next_dates(self):
         for record in self:
@@ -253,13 +297,36 @@ class Cobranza(models.Model):
     def action_credit_notes(self):
         self.ensure_one()
         self.check_access("read")
-        return self._invoice_action("account.move", [("id", "in", self.credit_note_ids.ids)], _("Notas de crédito"))
+        self.move_id.check_access("read")
+        return self._invoice_action("account.move", [
+            ("reversed_entry_id", "=", self.move_id.id), ("move_type", "=", "out_refund"),
+        ], _("Notas de crédito"))
+
+    def action_debit_notes(self):
+        self.ensure_one()
+        self.check_access("read")
+        self.move_id.check_access("read")
+        return self._invoice_action("account.move", [
+            ("debit_origin_id", "=", self.move_id.id),
+        ], _("Notas de débito"))
+
+    def action_pay_invoice(self):
+        self.ensure_one()
+        self.check_access("read")
+        invoice = self.move_id
+        invoice.check_access("read")
+        if not self.env.user.has_group("account.group_account_invoice"):
+            raise ValidationError(_("El registro de pagos requiere permisos de Contabilidad."))
+        if invoice.payment_state not in ("not_paid", "partial", "in_payment") or invoice.amount_residual <= 0:
+            raise ValidationError(_("La factura no tiene saldo disponible para registrar un pago."))
+        return invoice.with_context(
+            dont_redirect_to_payments=True, display_account_trust=True,
+        ).action_register_payment()
 
     def action_register_followup(self):
         self.ensure_one()
         self.check_access("read")
-        if not self.is_current:
-            raise ValidationError(_("Solo se pueden registrar gestiones en cobranzas vigentes."))
+        self._check_followup_available()
         return {
             "type": "ir.actions.act_window",
             "name": _("Registrar gestión"),

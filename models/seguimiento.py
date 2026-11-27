@@ -45,10 +45,24 @@ class CobranzaSeguimiento(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        parents = self.env["fdc.cobranza"].browse([vals["cobranza_id"] for vals in vals_list])
+        if not vals_list:
+            return self.browse()
+        default_parent_id = self.default_get(["cobranza_id"]).get("cobranza_id")
+        parent_ids = [vals.get("cobranza_id", default_parent_id) for vals in vals_list]
+        if not all(parent_ids):
+            raise ValidationError(_("Selecciona una cobranza para registrar la gestión."))
+        parents = self.env["fdc.cobranza"].browse(sorted(set(parent_ids)))
         parents.check_access("read")
-        if any(not parent.is_current for parent in parents):
-            raise ValidationError(_("Solo se admiten gestiones en cobranzas vigentes."))
+        # Updating the parent serializes competing requests, including transactions with an older snapshot.
+        parents.sudo().write({"write_date": fields.Datetime.now()})
+        parents.invalidate_recordset(["activity_ids", "has_pending_activity", "is_current"])
+        parents._check_followup_available()
+        scheduled = set()
+        for parent_id, vals in zip(parent_ids, vals_list):
+            if parent_id in scheduled:
+                raise ValidationError(_("Completa la actividad generada antes de registrar otra gestión."))
+            if vals.get("next_date", self.env.context.get("default_next_date")):
+                scheduled.add(parent_id)
         records = super().create(vals_list)
         for record in records.filtered("next_date"):
             record.cobranza_id.sudo().activity_schedule(

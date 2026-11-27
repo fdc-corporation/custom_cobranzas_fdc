@@ -5,7 +5,7 @@ from zipfile import ZipFile
 
 from odoo import Command, fields
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import tagged
 from odoo.tests.common import new_test_user
 
@@ -279,3 +279,35 @@ class TestCobranza(AccountTestInvoicingCommon):
         self.assertEqual(job.batch_count, 2)
         self.assertEqual(job.created_count, 2)
         self.assertTrue(second.cobranza_ids)
+
+    def test_ficha_contadores_pago_y_bloqueo_por_actividad(self):
+        invoice = self._new_invoice()
+        with patch.object(type(invoice), "_fdc_accepted", return_value=True):
+            invoice._fdc_sync()
+        collection = invoice.cobranza_current_id
+        invoice._reverse_moves(cancel=False)
+        invoice.copy({"debit_origin_id": invoice.id})
+        self.assertEqual(collection.invoice_count, 1)
+        self.assertEqual(collection.credit_note_count, 1)
+        self.assertEqual(collection.debit_note_count, 1)
+        self.assertEqual(collection.history_count, 1)
+        self.assertEqual(collection.followup_count, 0)
+        self.assertEqual(collection.action_pay_invoice()["res_model"], "account.payment.register")
+
+        followups = self.env["fdc.cobranza.seguimiento"].sudo()
+        values = {
+            "cobranza_id": collection.id,
+            "tipo_id": self.env.ref("custom_cobranzas_fdc.type_1").id,
+            "result": "contacted",
+        }
+        followups.create(dict(values, next_date=fields.Date.today()))
+        self.assertEqual(collection.followup_count, 1)
+        self.assertTrue(collection.has_pending_activity)
+        with self.assertRaises(ValidationError):
+            collection.action_register_followup()
+        with self.assertRaises(ValidationError):
+            followups.create(values)
+        collection.activity_ids.action_feedback()
+        self.assertFalse(collection.has_pending_activity)
+        followups.create(values)
+        self.assertEqual(collection.followup_count, 2)

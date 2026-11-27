@@ -3,7 +3,7 @@
     "version": "19.0.1.0.0",
     "author": "FDCCORP",
     "license": "LGPL-3",
-    "depends": ["account", "mail", "web", "l10n_pe_retencion"],
+    "depends": ["account", "account_debit_note", "mail", "web", "l10n_pe_retencion"],
     "data": [
         "security/security.xml",
         "security/ir.model.access.csv",

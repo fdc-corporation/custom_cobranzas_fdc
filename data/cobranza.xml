@@ -13,6 +13,57 @@
     <record id="type_5" model="fdc.cobranza.tipo"><field name="name">Visita presencial</field></record>
     <record id="type_6" model="fdc.cobranza.tipo"><field name="name">Compromiso de pago</field></record>
     <record id="type_7" model="fdc.cobranza.tipo"><field name="name">Otros</field></record>
+    <record id="motivo_recordatorio_previo" model="fdc.cobranza.motivo">
+        <field name="name">Recordatorio previo al vencimiento</field>
+    </record>
+    <record id="motivo_reclamo_vencida" model="fdc.cobranza.motivo">
+        <field name="name">Reclamo de factura vencida</field>
+    </record>
+    <record id="motivo_solicitar_fecha_pago" model="fdc.cobranza.motivo">
+        <field name="name">Solicitar fecha de pago</field>
+    </record>
+    <record id="motivo_confirmar_compromiso" model="fdc.cobranza.motivo">
+        <field name="name">Confirmar compromiso próximo</field>
+    </record>
+    <record id="motivo_reclamar_compromiso" model="fdc.cobranza.motivo">
+        <field name="name">Reclamar compromiso incumplido</field>
+    </record>
+    <record id="motivo_solicitar_comprobante_pago" model="fdc.cobranza.motivo">
+        <field name="name">Solicitar comprobante de pago</field>
+    </record>
+    <record id="motivo_verificar_pago" model="fdc.cobranza.motivo">
+        <field name="name">Verificar pago informado</field>
+    </record>
+    <record id="motivo_reclamar_saldo_parcial" model="fdc.cobranza.motivo">
+        <field name="name">Reclamar saldo después de un pago parcial</field>
+    </record>
+    <record id="motivo_confirmar_recepcion" model="fdc.cobranza.motivo">
+        <field name="name">Confirmar recepción de factura</field>
+    </record>
+    <record id="motivo_reenviar_factura" model="fdc.cobranza.motivo">
+        <field name="name">Reenviar factura o sustento</field>
+    </record>
+    <record id="motivo_resolver_observacion" model="fdc.cobranza.motivo">
+        <field name="name">Resolver observación de la factura</field>
+    </record>
+    <record id="motivo_solicitar_comprobante_retencion" model="fdc.cobranza.motivo">
+        <field name="name">Solicitar comprobante de retención</field>
+    </record>
+    <record id="motivo_solicitar_constancia_detraccion" model="fdc.cobranza.motivo">
+        <field name="name">Solicitar constancia de detracción</field>
+    </record>
+    <record id="motivo_verificar_aplicacion" model="fdc.cobranza.motivo">
+        <field name="name">Verificar aplicación en Odoo</field>
+    </record>
+    <record id="motivo_revisar_diferencia" model="fdc.cobranza.motivo">
+        <field name="name">Revisar diferencia de saldo</field>
+    </record>
+    <record id="motivo_revisar_desconciliado" model="fdc.cobranza.motivo">
+        <field name="name">Revisar pago desconciliado</field>
+    </record>
+    <record id="motivo_seguimiento_nota_credito" model="fdc.cobranza.motivo">
+        <field name="name">Dar seguimiento a una nota de crédito</field>
+    </record>
     <record id="cron_sync" model="ir.cron"><field name="name">Cobranzas: sincronizar facturas</field><field name="model_id" ref="account.model_account_move"/><field name="state">code</field><field name="code">model._cron_fdc_sync()</field><field name="interval_number">5</field><field name="interval_type">minutes</field><field name="user_id" ref="base.user_root"/></record>
     <record id="cron_sync_jobs" model="ir.cron">
         <field name="name">Cobranzas: procesar sincronización por lotes</field>

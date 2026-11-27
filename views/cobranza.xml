@@ -55,19 +55,27 @@
         <field name="arch" type="xml">
             <form string="Ficha de cobranza" create="0" delete="0" class="o_fdc_collection">
                 <header>
-                    <button name="action_register_followup" type="object" string="Registrar gestión" class="btn-primary" invisible="not is_current"/>
+                    <button name="action_register_followup" type="object" string="Registrar gestión" class="btn-primary" invisible="not is_current or has_pending_activity"/>
+                    <button name="action_pay_invoice" type="object" string="Registrar pago"
+                            groups="account.group_account_invoice"
+                            invisible="invoice_state != 'posted' or invoice_amount_residual &lt;= 0 or payment_state not in ('not_paid', 'partial', 'in_payment')"/>
+                    <field name="invoice_state" invisible="1"/>
+                    <field name="has_pending_activity" invisible="1"/>
                     <field name="stage_id" widget="statusbar" readonly="1"/>
                 </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">
-                        <button name="action_invoice" type="object" class="oe_stat_button" icon="fa-file-text-o" string="Factura" groups="account.group_account_invoice"/>
+                        <button name="action_invoice" type="object" class="oe_stat_button" icon="fa-file-text-o" groups="account.group_account_invoice"><field name="invoice_count" widget="statinfo" string="Facturas"/></button>
                         <button name="action_parent" type="object" class="oe_stat_button" icon="fa-arrow-left" string="Anterior" invisible="not parent_id"/>
                         <button name="action_root" type="object" class="oe_stat_button" icon="fa-sitemap" string="Original" invisible="not root_id"/>
                         <button name="action_children" type="object" class="oe_stat_button" icon="fa-code-fork" string="Derivadas" invisible="not child_ids"/>
                         <button name="action_payments" type="object" class="oe_stat_button" icon="fa-money" string="Pagos" groups="account.group_account_invoice"/>
-                        <button name="action_credit_notes" type="object" class="oe_stat_button" icon="fa-file-text" string="Notas de crédito" groups="account.group_account_invoice"/>
-                        <button name="action_history" type="object" class="oe_stat_button" icon="fa-history" string="Historial"/>
-                        <button name="action_followups" type="object" class="oe_stat_button" icon="fa-phone" string="Gestiones"/>
+                        <button name="action_credit_notes" type="object" class="oe_stat_button" icon="fa-file-text" groups="account.group_account_invoice"><field name="credit_note_count" widget="statinfo" string="Notas de crédito"/></button>
+                        <button name="action_debit_notes" type="object" class="oe_stat_button" icon="fa-file-text-o" groups="account.group_account_invoice">
+                            <field name="debit_note_count" widget="statinfo" string="Notas de débito"/>
+                        </button>
+                        <button name="action_history" type="object" class="oe_stat_button" icon="fa-history"><field name="history_count" widget="statinfo" string="Historial"/></button>
+                        <button name="action_followups" type="object" class="oe_stat_button" icon="fa-phone"><field name="followup_count" widget="statinfo" string="Gestiones"/></button>
                     </div>
                     <div class="oe_title">
                         <div class="d-flex flex-wrap gap-2 align-items-center">
@@ -77,6 +85,9 @@
                             <span class="badge text-bg-danger" invisible="not is_overdue or is_closed">Vencida</span>
                         </div>
                         <div class="text-muted mt-1"><field name="partner_id" readonly="1" nolabel="1"/></div>
+                    </div>
+                    <div class="alert alert-info mt-3" role="status" invisible="not is_current or not has_pending_activity">
+                        Completa o cancela la actividad pendiente en el chatter para registrar otra gestión.
                     </div>
                     <div class="alert alert-warning mt-3" role="status" invisible="not needs_regularization">
                         Hay aplicaciones históricas retiradas que requieren revisión.
@@ -132,7 +143,7 @@
                     </group>
                     <group string="Resultado y próxima acción">
                         <field name="result"/>
-                        <field name="next_date" help="Si se indica una fecha, se programará una actividad para el responsable."/>
+                        <field name="next_date" help="Al indicar una fecha, se programará una actividad para el responsable y quedarán bloqueadas nuevas gestiones hasta cerrarla."/>
                         <field name="notes" placeholder="Acuerdos, respuesta del cliente o documentación solicitada"/>
                         <field name="attachment_ids" widget="many2many_binary"/>
                     </group>
