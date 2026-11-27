@@ -139,8 +139,13 @@ class TestCobranza(AccountTestInvoicingCommon):
             wizard = self.env["fdc.cobranza.sync"].create({"company_id": invoice.company_id.id})
             wizard.action_preview()
             self.assertEqual(wizard.state, "preview")
-            wizard.action_sync()
-            self.assertEqual(wizard.state, "done")
+            action = wizard.action_sync()
+            job = self.env[action["res_model"]].browse(action["res_id"])
+            self.assertEqual(job.state, "queued")
+            self.assertEqual(wizard.action_sync()["res_id"], job.id)
+            job.sudo()._process_batch()
+            self.assertEqual(job.state, "done")
+            self.assertEqual(job.examined_count, 1)
         self.assertEqual(invoice.cobranza_count, 1)
         self.assertFalse(invoice.cobranza_current_id)
         self.assertEqual(invoice.cobranza_ids.close_reason, "paid")
@@ -213,3 +218,64 @@ class TestCobranza(AccountTestInvoicingCommon):
         self.assertEqual(filtered["totals"]["amount_due"], 0)
         report = dashboard.get_dashboard_report("debt", invoice.company_id.id, invoice.currency_id.id)
         self.assertIn(("currency_id", "=", invoice.currency_id.id), report["domain"])
+
+    def test_panel_detalle_coincide_con_indicadores(self):
+        invoice = self._new_invoice()
+        self._pay(invoice, 4000)
+        with patch.object(type(invoice), "_fdc_accepted", return_value=True):
+            invoice._fdc_sync()
+        self.env.user.sudo().group_ids = [Command.link(self.env.ref("custom_cobranzas_fdc.group_supervisor").id)]
+        dashboard = self.env["fdc.cobranza.dashboard"]
+        scope = (invoice.company_id.id, invoice.currency_id.id)
+        data = dashboard.get_dashboard_data(*scope)
+        self.assertEqual(data["totals"]["amount_overdue"], 6000)
+        self.assertEqual(data["totals"]["amount_collected"], 4000)
+
+        for key, expected, period in (
+            ("amount_due", 6000, False),
+            ("amount_overdue", 6000, False),
+            ("bucket_30", 6000, False),
+            ("amount_future", 0, False),
+            ("payments", 4000, data["monthly_series"][-1]["period"]),
+            ("payments", 0, data["monthly_series"][0]["period"]),
+        ):
+            with self.subTest(key=key, period=period):
+                action = dashboard.get_dashboard_detail(key, *scope, period=period)
+                details = self.env[action["res_model"]].search(action["domain"])
+                self.assertEqual(sum(details.mapped("amount")), expected)
+                if expected:
+                    self.assertEqual(details.collection_id.move_id, invoice)
+                    self.assertEqual(details.currency_id, invoice.currency_id)
+
+        action = dashboard.get_dashboard_detail("overdue", *scope)
+        records = self.env[action["res_model"]].search(action["domain"])
+        self.assertEqual(len(records), data["totals"]["overdue_count"])
+        self.assertEqual(records, invoice.cobranza_current_id)
+        with self.assertRaises(AccessError):
+            dashboard.get_dashboard_detail("payments", *scope, period="inválido")
+
+    def test_sincronizacion_reanuda_por_lotes(self):
+        first = self._new_invoice()
+        second = self._new_invoice()
+        self._accept_cdr(first)
+        self._accept_cdr(second)
+        self.env.user.sudo().group_ids = [Command.link(self.env.ref("custom_cobranzas_fdc.group_admin").id)]
+        wizard = self.env["fdc.cobranza.sync"].create({"company_id": first.company_id.id})
+        wizard.action_preview()
+        action = wizard.action_sync()
+        job = self.env[action["res_model"]].sudo().browse(action["res_id"])
+        self.assertEqual(job.candidate_count, 2)
+        self.assertFalse(first.cobranza_ids | second.cobranza_ids)
+
+        with patch("odoo.addons.custom_cobranzas_fdc.models.sync_job.BATCH_SIZE", 1):
+            job._process_batch()
+            self.assertEqual(job.state, "running")
+            self.assertEqual(job.examined_count, 1)
+            self.assertTrue(first.cobranza_ids)
+            self.assertFalse(second.cobranza_ids)
+            self.assertEqual(wizard.action_sync()["res_id"], job.id)
+            job._process_batch()
+        self.assertEqual(job.state, "done")
+        self.assertEqual(job.batch_count, 2)
+        self.assertEqual(job.created_count, 2)
+        self.assertTrue(second.cobranza_ids)

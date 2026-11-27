@@ -77,6 +77,9 @@ class CobranzaDashboard(models.TransientModel):
         if report == "sync":
             if not self.env.user.has_group("custom_cobranzas_fdc.group_admin"):
                 raise AccessError(_("La sincronización requiere permisos de administrador de cobranzas."))
+            job = self.env["fdc.cobranza.sync.job"]._active_for_company(company)
+            if job:
+                return job.action_status()
             action = self.env.ref("custom_cobranzas_fdc.action_sync").sudo().read()[0]
             action["context"] = {"default_company_id": company.id}
             return action
@@ -102,9 +105,7 @@ class CobranzaDashboard(models.TransientModel):
                 continue
             if panel.company_id not in self.env.companies:
                 raise AccessError(_("Seleccione una compañía autorizada."))
-            collection = self.env["fdc.cobranza"].with_context(active_test=False)
-            records = collection.search([("company_id", "=", panel.company_id.id),
-                                         ("currency_id", "=", panel.currency_id.id)])
+            records = panel._dashboard_collections()
             current = records.filtered("is_current")
             panel.current_count = len(current)
             panel.historical_count = len(records.filtered("is_closed"))
@@ -112,8 +113,7 @@ class CobranzaDashboard(models.TransientModel):
             panel.original_count = len(records.filtered(lambda record: record.collection_type == "original"))
             panel.derived_count = len(records) - panel.original_count
             stage_counts = {}
-            for chain in records.grouped("move_id").values():
-                latest = chain.filtered("is_current") or chain[:1]
+            for latest in panel._dashboard_latest(records):
                 stage_id = latest.stage_id.id
                 stage_counts[stage_id] = stage_counts.get(stage_id, 0) + 1
             for key in ("new", "overdue", "followup", "partial", "paid"):
@@ -125,34 +125,145 @@ class CobranzaDashboard(models.TransientModel):
                 (current_month - relativedelta(months=offset)).isoformat()[:7]: 0.0
                 for offset in range(5, -1, -1)
             }
-            for move in records.sudo().move_id:
-                for event in move._fdc_applications().values():
-                    period = event["date"][:7]
-                    if event["kind"] == "payment" and period in months and event["date"] <= today.isoformat():
-                        months[period] += event["amount"]
+            for _move, event in panel._dashboard_payments(records, today):
+                period = event["date"][:7]
+                if period in months:
+                    months[period] += event["amount"]
             panel.monthly_series = [{"period": period, "amount": amount} for period, amount in months.items()]
             panel.amount_collected = months[current_month.isoformat()[:7]]
-            for line in current.sudo().move_id.line_ids.filtered(
-                lambda line: line.account_id.account_type == "asset_receivable"
-            ):
+            for line, bucket, days in panel._dashboard_installments(current, today):
                 balance = line.amount_residual_currency
                 panel.amount_due += balance
-                if not line.date_maturity or line.date_maturity >= today:
-                    panel.amount_future += balance
-                    continue
-                panel.amount_overdue += balance
-                days = (today - line.date_maturity).days
-                for limit, bucket in ((30, "bucket_30"), (60, "bucket_60"), (90, "bucket_90"), (120, "bucket_120")):
-                    if days <= limit:
-                        panel[bucket] += balance
-                        break
-                else:
-                    panel.bucket_older += balance
+                panel[bucket] += balance
+                if days:
+                    panel.amount_overdue += balance
             promises = current.compromiso_ids.filtered(lambda item: item.state == "pending")
             panel.promise_count = len(promises)
             panel.missed_count = len(promises.filtered(lambda item: item.date < today))
             panel.activity_count = len(current.activity_ids)
 
+
+    def _dashboard_collections(self):
+        return self.env["fdc.cobranza"].with_context(active_test=False).search([
+            ("company_id", "=", self.company_id.id), ("currency_id", "=", self.currency_id.id),
+        ])
+
+    def _dashboard_latest(self, records):
+        return self.env["fdc.cobranza"].union(*(
+            chain.filtered("is_current") or chain[:1] for chain in records.grouped("move_id").values()
+        ))
+
+    def _dashboard_installments(self, current, today):
+        lines = current.sudo().move_id.line_ids.filtered(
+            lambda line: line.account_id.account_type == "asset_receivable"
+        )
+        for line in lines:
+            days = max(0, (today - line.date_maturity).days) if line.date_maturity else 0
+            bucket = "amount_future"
+            if days:
+                bucket = next((key for limit, key in (
+                    (30, "bucket_30"), (60, "bucket_60"), (90, "bucket_90"), (120, "bucket_120"),
+                ) if days <= limit), "bucket_older")
+            yield line, bucket, days
+
+    def _dashboard_payments(self, records, today):
+        cutoff = today.isoformat()
+        for move in records.sudo().move_id:
+            for event in move._fdc_applications().values():
+                if event["kind"] == "payment" and event["date"] <= cutoff:
+                    yield move, event
+
+    @api.model
+    def get_dashboard_detail(self, key, company_id, currency_id, period=False):
+        company, currency, _currencies = self._dashboard_selection(company_id, currency_id)
+        panel = self.new({"company_id": company.id, "currency_id": currency.id})
+        return panel._dashboard_detail(key, period)
+
+    def _dashboard_detail(self, key, period):
+        records = self._dashboard_collections()
+        current = records.filtered("is_current")
+        today = fields.Date.context_today(self.with_context(tz="America/Lima"))
+        stages = {
+            "new": _("Facturas nuevas"), "overdue": _("Facturas vencidas"),
+            "followup": _("Facturas en seguimiento"), "partial": _("Facturas pagadas parcialmente"),
+            "paid": _("Facturas pagadas"),
+        }
+        if key in stages or key == "invoices":
+            latest = self._dashboard_latest(records)
+            if key in stages:
+                stage = self.env.ref("custom_cobranzas_fdc.stage_" + key)
+                latest = latest.filtered(lambda record: record.stage_id == stage)
+            return self._detail_list(latest, stages.get(key, _("Facturas únicas")))
+        collection_filters = {
+            "current": ("is_current", True, _("Cobranzas vigentes")),
+            "historical": ("is_closed", True, _("Cobranzas históricas")),
+            "original": ("collection_type", "original", _("Cobranzas originales")),
+            "derived": ("collection_type", "derived", _("Cobranzas derivadas")),
+        }
+        if key in collection_filters:
+            field, value, title = collection_filters[key]
+            return self._detail_list(records.filtered(lambda record: record[field] == value), title)
+        if key in ("promises", "missed"):
+            promises = current.compromiso_ids.filtered(
+                lambda row: row.state == "pending" and (key == "promises" or row.date < today)
+            )
+            return self._detail_list(promises, _("Compromisos pendientes") if key == "promises" else _("Compromisos incumplidos"))
+
+        rows = []
+        if key == "activities":
+            for activity in current.activity_ids:
+                rows.append({"collection_id": activity.res_id, "date": activity.date_deadline,
+                             "reference": activity.summary or activity.activity_type_id.display_name,
+                             "user_id": activity.user_id.id})
+            title = _("Actividades pendientes")
+        elif key == "payments":
+            month = period or today.isoformat()[:7]
+            try:
+                month_start = fields.Date.to_date(month + "-01")
+            except (TypeError, ValueError):
+                raise AccessError(_("Mes de cobro inválido.")) from None
+            if month != month_start.isoformat()[:7]:
+                raise AccessError(_("Mes de cobro inválido."))
+            latest = {row.move_id.id: row.id for row in self._dashboard_latest(records)}
+            for move, event in self._dashboard_payments(records, today):
+                if event["date"][:7] == month:
+                    rows.append({"collection_id": latest[move.id], "invoice": move.name,
+                                 "date": event["date"], "amount": event["amount"],
+                                 "reference": self.env["account.move"].sudo().browse(event["move"]).name})
+            title = _("Cobros aplicados · %s", month)
+        else:
+            titles = {
+                "amount_due": _("Saldo por cobrar"), "amount_overdue": _("Deuda vencida"),
+                "amount_future": _("Deuda por vencer"), "bucket_30": _("Antigüedad de 1 a 30 días"),
+                "bucket_60": _("Antigüedad de 31 a 60 días"), "bucket_90": _("Antigüedad de 61 a 90 días"),
+                "bucket_120": _("Antigüedad de 91 a 120 días"), "bucket_older": _("Antigüedad de más de 120 días"),
+            }
+            if key not in titles:
+                raise AccessError(_("Detalle de cobranzas desconocido."))
+            by_move = {row.move_id.id: row.id for row in current}
+            for line, bucket, days in self._dashboard_installments(current, today):
+                amount = line.amount_residual_currency
+                matches = key == "amount_due" or key == bucket or (key == "amount_overdue" and days)
+                if matches and amount:
+                    rows.append({"collection_id": by_move[line.move_id.id], "invoice": line.move_id.name,
+                                 "date": line.date_maturity, "days": days, "amount": amount})
+            title = titles[key]
+        details = self.env["fdc.cobranza.dashboard.detail"].create([
+            dict(row, currency_id=self.currency_id.id) for row in rows
+        ])
+        action = self._detail_list(details, title)
+        action["context"].update({
+            "fdc_activity_detail": key == "activities",
+            "fdc_payment_detail": key == "payments",
+        })
+        return action
+
+    def _detail_list(self, records, title):
+        return {
+            "type": "ir.actions.act_window", "name": title, "res_model": records._name,
+            "view_mode": "list,form", "views": [(False, "list"), (False, "form")],
+            "domain": [("id", "in", records.ids)], "context": {"active_test": False},
+        }
 
     def _debt_graph(self, group_by, title):
         self.ensure_one()
@@ -219,3 +330,27 @@ class CobranzaMonthly(models.TransientModel):
     month = fields.Date(required=True, readonly=True, string="Mes")
     amount = fields.Monetary(required=True, readonly=True, string="Importe cobrado")
     currency_id = fields.Many2one("res.currency", required=True, readonly=True, string="Moneda")
+
+class CobranzaDashboardDetail(models.TransientModel):
+    _name = "fdc.cobranza.dashboard.detail"
+    _description = "Detalle del panel de cobranzas"
+    _order = "date, id"
+
+    collection_id = fields.Many2one("fdc.cobranza", string="Cobranza", readonly=True)
+    invoice = fields.Char(string="Factura", readonly=True)
+    reference = fields.Char(string="Referencia", readonly=True)
+    date = fields.Date(string="Fecha", readonly=True)
+    days = fields.Integer(string="Días de atraso", readonly=True)
+    amount = fields.Monetary(string="Importe", readonly=True)
+    currency_id = fields.Many2one("res.currency", string="Moneda", readonly=True)
+    user_id = fields.Many2one("res.users", string="Responsable", readonly=True)
+
+    def action_open_collection(self):
+        self.ensure_one()
+        self.check_access("read")
+        collection = self.collection_id
+        collection.check_access("read")
+        return {
+            "type": "ir.actions.act_window", "name": _("Cobranza"), "res_model": collection._name,
+            "res_id": collection.id, "view_mode": "form", "views": [(False, "form")],
+        }

@@ -30,4 +30,9 @@
 <record id="cobranza_concepto_company" model="ir.rule"><field name="name">cobranza_concepto — compañías autorizadas</field><field name="model_id" ref="model_fdc_cobranza_concepto"/><field name="domain_force">[('company_id', 'in', company_ids)]</field></record>
 <record id="cobranza_concepto_assigned" model="ir.rule"><field name="name">cobranza_concepto — asignación</field><field name="model_id" ref="model_fdc_cobranza_concepto"/><field name="domain_force">[('move_id.cobranza_ids.user_id', '=', user.id)]</field><field name="groups" eval="[(4, ref('group_user'))]"/></record>
 <record id="cobranza_concepto_supervisor" model="ir.rule"><field name="name">cobranza_concepto — supervisor</field><field name="model_id" ref="model_fdc_cobranza_concepto"/><field name="domain_force">[(1, '=', 1)]</field><field name="groups" eval="[(4, ref('group_supervisor'))]"/></record>
+    <record id="sync_job_company" model="ir.rule">
+        <field name="name">Sincronización: compañías autorizadas</field>
+        <field name="model_id" ref="model_fdc_cobranza_sync_job"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
 </odoo>

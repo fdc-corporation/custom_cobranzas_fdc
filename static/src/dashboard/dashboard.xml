@@ -25,6 +25,10 @@
                         <button class="btn btn-secondary align-self-end" t-on-click="refresh" t-att-disabled="state.loading">
                             <i class="fa fa-refresh me-1" aria-hidden="true"/> Actualizar
                         </button>
+                        <button t-if="data.can_sync" type="button" class="btn btn-primary align-self-end"
+                                t-on-click="() => this.openReport('sync')" t-att-disabled="state.loading">
+                            <i class="fa fa-cloud-download me-1" aria-hidden="true"/> Sincronizar
+                        </button>
                     </div>
                 </header>
                 <div t-if="!totals.invoice_count" class="alert alert-info" role="status">
@@ -35,10 +39,10 @@
                 </div>
                 <t t-else="">
                     <section class="o_fdc_kpi_grid" aria-label="Indicadores financieros">
-                        <article class="o_fdc_card"><span>Saldo por cobrar</span><strong t-esc="money(totals.amount_due)"/></article>
-                        <article class="o_fdc_card o_fdc_overdue"><span>Deuda vencida</span><strong t-esc="money(totals.amount_overdue)"/></article>
-                        <article class="o_fdc_card"><span>Deuda por vencer</span><strong t-esc="money(totals.amount_future)"/></article>
-                        <article class="o_fdc_card o_fdc_collected"><span>Cobrado este mes</span><strong t-esc="money(totals.amount_collected)"/></article>
+                        <button type="button" class="o_fdc_card o_fdc_drill" t-on-click="() => this.openDetail('amount_due')" t-att-disabled="state.loading"><span>Saldo por cobrar</span><strong t-esc="money(totals.amount_due)"/><i class="fa fa-arrow-right o_fdc_detail_arrow" aria-hidden="true"/></button>
+                        <button type="button" class="o_fdc_card o_fdc_overdue o_fdc_drill" t-on-click="() => this.openDetail('amount_overdue')" t-att-disabled="state.loading"><span>Deuda vencida</span><strong t-esc="money(totals.amount_overdue)"/><i class="fa fa-arrow-right o_fdc_detail_arrow" aria-hidden="true"/></button>
+                        <button type="button" class="o_fdc_card o_fdc_drill" t-on-click="() => this.openDetail('amount_future')" t-att-disabled="state.loading"><span>Deuda por vencer</span><strong t-esc="money(totals.amount_future)"/><i class="fa fa-arrow-right o_fdc_detail_arrow" aria-hidden="true"/></button>
+                        <button type="button" class="o_fdc_card o_fdc_collected o_fdc_drill" t-on-click="() => this.openDetail('payments')" t-att-disabled="state.loading"><span>Cobrado este mes</span><strong t-esc="money(totals.amount_collected)"/><i class="fa fa-arrow-right o_fdc_detail_arrow" aria-hidden="true"/></button>
                     </section>
                     <div class="o_fdc_chart_grid">
                         <section class="o_fdc_card">
@@ -47,49 +51,117 @@
                                 <button class="btn btn-link btn-sm" t-on-click="() => this.openReport('monthly')">Ver reporte</button>
                             </div>
                             <div class="o_fdc_months">
-                                <div t-foreach="monthlyBars" t-as="month" t-key="month.period" class="o_fdc_month"
+                                <button type="button" t-foreach="monthlyBars" t-as="month" t-key="month.period"
+                                        t-att-class="{'is-current': month.current}" class="o_fdc_month o_fdc_drill"
+                                        t-on-click="() => this.openDetail('payments', month.period)" t-att-disabled="state.loading"
                                      t-att-title="month.period + ': ' + money(month.amount)">
                                     <span class="o_fdc_month_amount" t-esc="money(month.amount)"/>
                                     <div class="o_fdc_bar_track">
                                         <progress class="o_fdc_bar" max="100" t-att-value="month.percentage" t-att-aria-label="month.label + ': ' + money(month.amount)"/>
                                     </div>
                                     <span t-esc="month.label"/>
-                                </div>
+                                </button>
                             </div>
                         </section>
                         <section class="o_fdc_card">
                             <h2>Antigüedad por cuota</h2>
-                            <div t-foreach="agingRows" t-as="row" t-key="row.label" class="o_fdc_aging_row">
+                            <button type="button" t-foreach="agingRows" t-as="row" t-key="row.key" class="o_fdc_aging_row o_fdc_drill"
+                                    t-on-click="() => this.openDetail(row.key)" t-att-disabled="state.loading">
                                 <div class="d-flex justify-content-between gap-2">
                                     <span t-esc="row.label"/><strong t-esc="money(row.amount)"/>
                                 </div>
                                 <progress class="o_fdc_aging_progress" max="100" t-att-value="share(row.amount)" t-att-aria-label="row.label"/>
-                            </div>
+                            </button>
                         </section>
                     </div>
                     <div class="o_fdc_detail_grid">
                         <section class="o_fdc_card">
                             <h2>Facturas por etapa</h2>
-                            <dl>
-                                <dt>Nuevas</dt><dd t-esc="number(totals.new_count)"/>
-                                <dt>Vencidas</dt><dd t-esc="number(totals.overdue_count)"/>
-                                <dt>En seguimiento</dt><dd t-esc="number(totals.followup_count)"/>
-                                <dt>Pagadas parcialmente</dt><dd t-esc="number(totals.partial_count)"/>
-                                <dt>Pagadas</dt><dd t-esc="number(totals.paid_count)"/>
-                                <dt>Facturas únicas</dt><dd t-esc="number(totals.invoice_count)"/>
-                            </dl>
+                            <div class="o_fdc_stat_list">
+                                <button type="button" class="o_fdc_stat_row o_fdc_drill"
+                                        t-on-click="() => this.openDetail('new')" t-att-disabled="state.loading">
+                                    <span>Nuevas</span>
+                                    <strong t-esc="number(totals.new_count)"/>
+                                    <i class="fa fa-chevron-right o_fdc_detail_arrow" aria-hidden="true"/>
+                                </button>
+                                <button type="button" class="o_fdc_stat_row o_fdc_drill"
+                                        t-on-click="() => this.openDetail('overdue')" t-att-disabled="state.loading">
+                                    <span>Vencidas</span>
+                                    <strong t-esc="number(totals.overdue_count)"/>
+                                    <i class="fa fa-chevron-right o_fdc_detail_arrow" aria-hidden="true"/>
+                                </button>
+                                <button type="button" class="o_fdc_stat_row o_fdc_drill"
+                                        t-on-click="() => this.openDetail('followup')" t-att-disabled="state.loading">
+                                    <span>En seguimiento</span>
+                                    <strong t-esc="number(totals.followup_count)"/>
+                                    <i class="fa fa-chevron-right o_fdc_detail_arrow" aria-hidden="true"/>
+                                </button>
+                                <button type="button" class="o_fdc_stat_row o_fdc_drill"
+                                        t-on-click="() => this.openDetail('partial')" t-att-disabled="state.loading">
+                                    <span>Pagadas parcialmente</span>
+                                    <strong t-esc="number(totals.partial_count)"/>
+                                    <i class="fa fa-chevron-right o_fdc_detail_arrow" aria-hidden="true"/>
+                                </button>
+                                <button type="button" class="o_fdc_stat_row o_fdc_drill"
+                                        t-on-click="() => this.openDetail('paid')" t-att-disabled="state.loading">
+                                    <span>Pagadas</span>
+                                    <strong t-esc="number(totals.paid_count)"/>
+                                    <i class="fa fa-chevron-right o_fdc_detail_arrow" aria-hidden="true"/>
+                                </button>
+                                <button type="button" class="o_fdc_stat_row o_fdc_drill"
+                                        t-on-click="() => this.openDetail('invoices')" t-att-disabled="state.loading">
+                                    <span>Facturas únicas</span>
+                                    <strong t-esc="number(totals.invoice_count)"/>
+                                    <i class="fa fa-chevron-right o_fdc_detail_arrow" aria-hidden="true"/>
+                                </button>
+                            </div>
                         </section>
                         <section class="o_fdc_card">
                             <h2>Actividad</h2>
-                            <dl>
-                                <dt>Cobranzas vigentes</dt><dd t-esc="number(totals.current_count)"/>
-                                <dt>Cobranzas históricas</dt><dd t-esc="number(totals.historical_count)"/>
-                                <dt>Originales</dt><dd t-esc="number(totals.original_count)"/>
-                                <dt>Derivadas</dt><dd t-esc="number(totals.derived_count)"/>
-                                <dt>Compromisos pendientes</dt><dd t-esc="number(totals.promise_count)"/>
-                                <dt>Compromisos incumplidos</dt><dd t-esc="number(totals.missed_count)"/>
-                                <dt>Actividades pendientes</dt><dd t-esc="number(totals.activity_count)"/>
-                            </dl>
+                            <div class="o_fdc_stat_list">
+                                <button type="button" class="o_fdc_stat_row o_fdc_drill"
+                                        t-on-click="() => this.openDetail('current')" t-att-disabled="state.loading">
+                                    <span>Cobranzas vigentes</span>
+                                    <strong t-esc="number(totals.current_count)"/>
+                                    <i class="fa fa-chevron-right o_fdc_detail_arrow" aria-hidden="true"/>
+                                </button>
+                                <button type="button" class="o_fdc_stat_row o_fdc_drill"
+                                        t-on-click="() => this.openDetail('historical')" t-att-disabled="state.loading">
+                                    <span>Cobranzas históricas</span>
+                                    <strong t-esc="number(totals.historical_count)"/>
+                                    <i class="fa fa-chevron-right o_fdc_detail_arrow" aria-hidden="true"/>
+                                </button>
+                                <button type="button" class="o_fdc_stat_row o_fdc_drill"
+                                        t-on-click="() => this.openDetail('original')" t-att-disabled="state.loading">
+                                    <span>Originales</span>
+                                    <strong t-esc="number(totals.original_count)"/>
+                                    <i class="fa fa-chevron-right o_fdc_detail_arrow" aria-hidden="true"/>
+                                </button>
+                                <button type="button" class="o_fdc_stat_row o_fdc_drill"
+                                        t-on-click="() => this.openDetail('derived')" t-att-disabled="state.loading">
+                                    <span>Derivadas</span>
+                                    <strong t-esc="number(totals.derived_count)"/>
+                                    <i class="fa fa-chevron-right o_fdc_detail_arrow" aria-hidden="true"/>
+                                </button>
+                                <button type="button" class="o_fdc_stat_row o_fdc_drill"
+                                        t-on-click="() => this.openDetail('promises')" t-att-disabled="state.loading">
+                                    <span>Compromisos pendientes</span>
+                                    <strong t-esc="number(totals.promise_count)"/>
+                                    <i class="fa fa-chevron-right o_fdc_detail_arrow" aria-hidden="true"/>
+                                </button>
+                                <button type="button" class="o_fdc_stat_row o_fdc_drill"
+                                        t-on-click="() => this.openDetail('missed')" t-att-disabled="state.loading">
+                                    <span>Compromisos incumplidos</span>
+                                    <strong t-esc="number(totals.missed_count)"/>
+                                    <i class="fa fa-chevron-right o_fdc_detail_arrow" aria-hidden="true"/>
+                                </button>
+                                <button type="button" class="o_fdc_stat_row o_fdc_drill"
+                                        t-on-click="() => this.openDetail('activities')" t-att-disabled="state.loading">
+                                    <span>Actividades pendientes</span>
+                                    <strong t-esc="number(totals.activity_count)"/>
+                                    <i class="fa fa-chevron-right o_fdc_detail_arrow" aria-hidden="true"/>
+                                </button>
+                            </div>
                         </section>
                     </div>
                     <nav class="o_fdc_reports" aria-label="Reportes de cobranzas">

@@ -8,6 +8,8 @@
 4. Pulse **Sincronizar Facturas** y revise la vista previa antes de ejecutar. **Todas las facturas válidas en SUNAT** incluye facturas pagadas, sin límite de fechas. La opción acotada permite trabajar por cliente, fecha o estado de pago.
 5. Compare los saldos vigentes y la antigüedad por cuota con Contabilidad por compañía y moneda.
 
+Puedes iniciar la carga desde **Sincronizar**, junto a **Actualizar** en el panel. La vista previa cuenta candidatas. Después de confirmar, Odoo verifica la aceptación y procesa hasta 100 facturas por lote en segundo plano. Puedes cerrar la ventana y consultar el avance desde **Sincronizar** mientras el trabajo esté activo o desde **Configuración → Historial de sincronización**. Los contadores distinguen facturas incorporadas, resincronizadas, omitidas y con error.
+
 ## Flujo de cobranza
 
 La elegibilidad requiere una factura contabilizada y el documento EDI peruano enviado con su CDR aceptado. Una compañía con el modo EDI de pruebas activo queda excluida. Si la compañía pasó de pruebas a producción, revise los CDR históricos antes de la carga inicial. La validación local se hizo con la variante de Myr de `l10n_pe_edi` y constancias sintéticas. Verifique el flujo y la evidencia del proveedor configurado en su entorno antes de habilitarlo en producción.

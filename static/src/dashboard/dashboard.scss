@@ -204,3 +204,99 @@
     justify-content: space-between;
     gap: .25rem;
 }
+
+.o_fdc_dashboard {
+    .o_fdc_drill {
+        position: relative;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+        transition: background-color .15s, box-shadow .15s;
+
+        &:hover:not(:disabled) {
+            background-color: var(--fdc-accent-soft);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--fdc-accent);
+            outline-offset: 2px;
+        }
+
+        &:disabled {
+            cursor: wait;
+        }
+    }
+
+    .o_fdc_kpi_grid .o_fdc_drill {
+        text-align: start;
+        padding-inline-end: 2.75rem;
+
+        .o_fdc_detail_arrow {
+            position: absolute;
+            inset-inline-end: 1rem;
+            top: 1rem;
+        }
+    }
+
+    .o_fdc_detail_arrow {
+        opacity: .6;
+    }
+
+    .o_fdc_month, .o_fdc_aging_row, .o_fdc_stat_row {
+        border: 0;
+        border-radius: .4rem;
+        background-color: transparent;
+        padding: .35rem;
+    }
+
+    .o_fdc_month {
+        grid-template-rows: auto 8rem auto;
+
+        &.is-current {
+            background-color: var(--fdc-accent-soft);
+        }
+    }
+
+    .o_fdc_bar_track {
+        background-image: repeating-linear-gradient(
+            to top, transparent 0, transparent calc(25% - 1px),
+            var(--bs-border-color, #a8a8a855) calc(25% - 1px), var(--bs-border-color, #a8a8a855) 25%
+        );
+    }
+
+    .o_fdc_aging_row {
+        display: block;
+        width: 100%;
+        text-align: start;
+        margin-top: 0;
+    }
+
+    .o_fdc_aging_progress {
+        appearance: none;
+        background: var(--fdc-accent-soft);
+        border-radius: .25rem;
+
+        &::-webkit-progress-bar {
+            background: transparent;
+        }
+
+        &::-webkit-progress-value {
+            background: var(--fdc-accent);
+            border-radius: .25rem;
+        }
+
+        &::-moz-progress-bar {
+            background: var(--fdc-accent);
+            border-radius: .25rem;
+        }
+    }
+
+    .o_fdc_stat_row {
+        display: grid;
+        width: 100%;
+        align-items: center;
+        grid-template-columns: 1fr auto auto;
+        gap: .65rem;
+        text-align: start;
+    }
+}
