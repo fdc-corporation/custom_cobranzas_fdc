@@ -1,5 +1,5 @@
 <odoo>
-    <record id="view_cobranza_list" model="ir.ui.view"><field name="model">fdc.cobranza</field><field name="arch" type="xml"><list create="0"><field name="name" /><field name="move_id" /><field name="partner_id" /><field name="user_id" /><field name="stage_id" /><field name="collection_type" /><field name="is_current" /><field name="invoice_date_due" /><field name="days_overdue" /><field name="company_id" /><field name="currency_id" /><field name="amount_initial" /><field name="amount_paid" /><field name="amount_residual" /></list></field></record>
+    <record id="view_cobranza_list" model="ir.ui.view"><field name="model">fdc.cobranza</field><field name="arch" type="xml"><list create="0"><field name="name" /><field name="move_id" /><field name="partner_id" /><field name="user_id" /><field name="stage_id" /><field name="collection_type" /><field name="is_current" /><field name="collection_due_date" /><field name="days_overdue" /><field name="company_id" /><field name="currency_id" /><field name="amount_initial" /><field name="amount_paid" /><field name="amount_residual" /></list></field></record>
     <record id="view_cobranza_search" model="ir.ui.view">
         <field name="model">fdc.cobranza</field>
         <field name="arch" type="xml">
@@ -32,11 +32,13 @@
         <field name="arch" type="xml">
             <kanban default_group_by="stage_id" class="o_fdc_collection_kanban" create="0" records_draggable="0" group_create="0" group_edit="0" group_delete="0">
                 <field name="currency_id"/>
+                <field name="reception_state"/>
+                <field name="is_current"/>
                 <field name="is_closed"/>
                 <field name="is_reversed"/>
                 <field name="is_overdue"/>
                 <field name="days_overdue"/>
-                <field name="invoice_date_due"/>
+                <field name="collection_due_date"/>
                 <field name="next_followup_date"/>
                 <field name="next_promise_date"/>
                 <field name="user_id"/>
@@ -53,6 +55,17 @@
                                         <span>Factura</span> <field name="move_id"/>
                                     </div>
                                 </div>
+                                <button t-if="record.is_current.raw_value" name="action_reception" type="object"
+                                        class="o_fdc_reception_dot_button" title="Cambiar estado de recepción"
+                                        aria-label="Cambiar estado de recepción">
+                                    <span class="o_fdc_reception_dot" t-attf-class="o_fdc_reception_{{record.reception_state.raw_value}}"
+                                          t-att-title="record.reception_state.value"/>
+                                    <span class="visually-hidden" t-esc="record.reception_state.value"/>
+                                </button>
+                                <span t-else="" class="o_fdc_reception_dot"
+                                      t-attf-class="o_fdc_reception_{{record.reception_state.raw_value}}"
+                                      t-att-title="record.reception_state.value" t-att-aria-label="record.reception_state.value"
+                                      role="img"/>
                                 <span t-if="record.is_reversed.raw_value" class="o_fdc_kanban_chip o_fdc_kanban_chip_muted">Revertida</span>
                                 <span t-elif="record.is_closed.raw_value" class="o_fdc_kanban_chip o_fdc_kanban_chip_muted">Cerrada</span>
                                 <span t-elif="record.is_overdue.raw_value" class="o_fdc_kanban_chip o_fdc_kanban_chip_late">
@@ -70,9 +83,9 @@
                                 <strong><field name="amount_residual" widget="monetary"/></strong>
                             </div>
                             <div class="o_fdc_kanban_dates">
-                                <div t-if="record.invoice_date_due.raw_value">
+                                <div t-if="record.collection_due_date.raw_value">
                                     <i class="fa fa-calendar-o" aria-hidden="true"/>
-                                    <span>Vencimiento</span><strong><field name="invoice_date_due"/></strong>
+                                    <span>Vencimiento</span><strong><field name="collection_due_date"/></strong>
                                 </div>
                                 <div t-if="record.next_followup_date.raw_value">
                                     <i class="fa fa-clock-o" aria-hidden="true"/>
@@ -101,6 +114,7 @@
             <form string="Ficha de cobranza" create="0" delete="0" class="o_fdc_collection">
                 <header>
                     <button name="action_register_followup" type="object" string="Registrar gestión" class="btn-primary" invisible="not is_current or has_pending_activity"/>
+                    <button name="action_reception" type="object" string="Recepción del cliente" invisible="not is_current"/>
                     <button name="action_pay_invoice" type="object" string="Registrar pago"
                             groups="account.group_account_invoice"
                             invisible="invoice_state != 'posted' or invoice_amount_residual &lt;= 0 or payment_state not in ('not_paid', 'partial', 'in_payment')"/>
@@ -155,7 +169,7 @@
                         </div>
                         <div>
                             <span>Vencimiento</span>
-                            <strong><field name="invoice_date_due" readonly="1" nolabel="1"/></strong>
+                            <strong><field name="collection_due_date" readonly="1" nolabel="1"/></strong>
                             <small class="text-danger" invisible="not is_overdue or is_closed">
                                 <field name="days_overdue" readonly="1" nolabel="1"/> días de atraso
                             </small>
@@ -170,6 +184,18 @@
                         <field name="user_id" groups="custom_cobranzas_fdc.group_supervisor" readonly="is_closed"/>
                     </group>
                     <field name="is_current" invisible="1"/>
+                    <group name="recepcion_cliente" string="Recepción del cliente">
+                        <group name="estado_recepcion">
+                            <field name="reception_state" widget="badge" decoration-danger="reception_state == 'red'"
+                                   decoration-warning="reception_state == 'yellow'" decoration-success="reception_state == 'green'"/>
+                            <field name="reception_missing_documents" invisible="reception_state != 'yellow' or not reception_missing_documents"/>
+                        </group>
+                        <group name="fechas_recepcion" invisible="reception_state != 'green'">
+                            <field name="receipt_date"/>
+                            <field name="confirmation_date" invisible="not confirmation_date"/>
+                            <field name="collection_due_date"/>
+                        </group>
+                    </group>
                     <notebook>
                         <page string="Gestiones" name="gestiones">
                             <separator name="gestiones_registradas" string="Gestiones registradas"/>
@@ -429,6 +455,27 @@
     <record id="view_type_list" model="ir.ui.view"><field name="model">fdc.cobranza.tipo</field><field name="arch" type="xml"><list><field name="name" /><field name="active" /></list></field></record>
     <record id="view_type_form" model="ir.ui.view"><field name="model">fdc.cobranza.tipo</field><field name="arch" type="xml"><form><sheet><group><field name="name" /><field name="active" /></group></sheet></form></field></record>
     <record id="view_report_pivot" model="ir.ui.view"><field name="model">fdc.cobranza</field><field name="arch" type="xml"><pivot><field name="company_id" type="row"/><field name="currency_id" type="row"/><field name="stage_id" type="col"/></pivot></field></record>
+    <record id="view_reception_wizard" model="ir.ui.view">
+        <field name="model">fdc.cobranza.reception.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Recepción del cliente">
+                <group name="estado">
+                    <field name="collection_id" readonly="1" invisible="1" force_save="1"/>
+                    <field name="state" widget="radio"/>
+                    <field name="missing_documents" invisible="state != 'yellow'"/>
+                </group>
+                <group name="fechas" string="Fechas de la cobranza" invisible="state != 'green'">
+                    <field name="receipt_date" required="state == 'green'"/>
+                    <field name="confirmation_date"/>
+                    <field name="due_date" readonly="1"/>
+                </group>
+                <footer>
+                    <button name="action_apply" type="object" string="Guardar"/>
+                    <button special="cancel" string="Cancelar"/>
+                </footer>
+            </form>
+        </field>
+    </record>
     <record id="view_sync_job_form" model="ir.ui.view">
         <field name="model">fdc.cobranza.sync.job</field>
         <field name="arch" type="xml">

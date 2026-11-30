@@ -15,3 +15,4 @@ access_motivo,fdc.cobranza.motivo,model_fdc_cobranza_motivo,group_user,1,0,0,0
 access_motivo_admin,fdc.cobranza.motivo.admin,model_fdc_cobranza_motivo,group_admin,1,1,1,0
 access_dashboard_detail,fdc.cobranza.dashboard.detail,model_fdc_cobranza_dashboard_detail,group_supervisor,1,0,1,0
 access_sync_job,fdc.cobranza.sync.job,model_fdc_cobranza_sync_job,group_admin,1,0,0,0
+access_reception_wizard,fdc.cobranza.reception.wizard,model_fdc_cobranza_reception_wizard,group_user,1,1,1,0

@@ -375,3 +375,61 @@ class TestCobranza(AccountTestInvoicingCommon):
             next_action = retention.action_register_retention_payment()
             next_wizard = self.env[action["res_model"]].sudo().with_context(**next_action["context"])
             self.assertEqual(Form(next_wizard).amount, 60)
+
+    def test_recepcion_recalcula_solo_el_calendario_de_cobranza(self):
+        today = fields.Date.context_today(self.env["account.move"].with_context(tz="America/Lima"))
+        issue = today - timedelta(days=40)
+        invoice = self.init_invoice("out_invoice", amounts=[10000], taxes=[], invoice_date=issue).sudo()
+        invoice.invoice_payment_term_id = self.env["account.payment.term"].create({
+            "name": "Dos cuotas",
+            "line_ids": [
+                Command.create({"value": "percent", "value_amount": 50, "nb_days": 10}),
+                Command.create({"value": "percent", "value_amount": 50, "nb_days": 30}),
+            ],
+        })
+        invoice.action_post()
+        receivable_lines = invoice.line_ids.filtered(lambda line: line.account_type == "asset_receivable")
+        original_due = invoice.invoice_date_due
+        original_maturities = receivable_lines.mapped("date_maturity")
+        with patch.object(type(invoice), "_fdc_accepted", return_value=True):
+            invoice._fdc_sync()
+            collection = invoice.cobranza_current_id
+            self.assertEqual(collection.reception_state, "red")
+            self.assertEqual(collection.collection_due_date, original_due)
+            self.assertTrue(collection.is_overdue)
+            original_sync_date = invoice.fdc_sync_date
+
+            action = collection.action_reception()
+            wizard_model = self.env[action["res_model"]].sudo().with_context(**action["context"])
+            yellow = wizard_model.create({"state": "yellow", "missing_documents": "Acta de servicio"})
+            yellow.action_apply()
+            self.assertEqual(collection.reception_state, "yellow")
+            self.assertEqual(collection.reception_missing_documents, "Acta de servicio")
+            self.assertEqual(collection.collection_due_date, original_due)
+            with self.assertRaises(ValidationError):
+                wizard_model.create({"state": "green"}).action_apply()
+
+            receipt = today - timedelta(days=15)
+            green = wizard_model.create({"state": "green", "receipt_date": receipt, "confirmation_date": today})
+            self.assertEqual(green.due_date, receipt + timedelta(days=30))
+            green.action_apply()
+            self.assertEqual(collection.reception_state, "green")
+            self.assertEqual(collection.receipt_date, receipt)
+            self.assertEqual(collection.confirmation_date, today)
+            self.assertEqual(collection.collection_due_date, receipt + timedelta(days=30))
+            self.assertFalse(collection.is_overdue)
+
+            dashboard = self.env["fdc.cobranza.dashboard"].sudo().new({
+                "company_id": invoice.company_id.id, "currency_id": invoice.currency_id.id,
+            })
+            self.assertEqual(dashboard.amount_overdue, 5000)
+            self.assertEqual(dashboard.amount_future, 5000)
+            self.assertEqual(dashboard.bucket_30, 5000)
+
+            green.receipt_date = today
+            green.action_apply()
+            self.assertEqual(collection.collection_due_date, today + timedelta(days=30))
+            self.assertEqual(invoice.invoice_date_due, original_due)
+            self.assertEqual(receivable_lines.mapped("date_maturity"), original_maturities)
+            self.assertEqual(invoice.fdc_sync_date, original_sync_date)
+            self.assertEqual(invoice.amount_residual, 10000)

@@ -17,6 +17,7 @@ class AccountMove(models.Model):
     cobranza_current_id = fields.Many2one("fdc.cobranza", compute="_compute_cobranzas", string="Cobranza vigente")
     cobranza_count = fields.Integer(compute="_compute_cobranzas", string="Cantidad de cobranzas")
     cobranza_stage_id = fields.Many2one("fdc.cobranza.stage", compute="_compute_cobranzas", string="Etapa de cobranza")
+    fdc_reception_ids = fields.One2many("fdc.cobranza.reception", "move_id")
     fdc_concepto_ids = fields.One2many("fdc.cobranza.concepto", "move_id", string="Retención y detracción")
     fdc_sync_date = fields.Datetime(copy=False, index=True, string="Última sincronización")
 
@@ -102,13 +103,38 @@ class AccountMove(models.Model):
                                              "move": entry.id, "date": str(entry.date)}
         return amounts
 
-    def _fdc_sync(self):
+    def _fdc_reception_schedule(self, receipt_date):
+        self.ensure_one()
+        issue_date = self.invoice_date or self.date
+        shift = receipt_date - issue_date
+        dates_by_term = {}
+        for term_line in self.invoice_payment_term_id.line_ids:
+            original_date = term_line._get_due_date(issue_date)
+            new_date = term_line._get_due_date(receipt_date)
+            dates_by_term[original_date] = max(dates_by_term.get(original_date, new_date), new_date)
+        maturities = self.line_ids.filtered(
+            lambda line: line.account_id.account_type == "asset_receivable"
+        ).mapped("date_maturity")
+        dates = {
+            date.isoformat(): dates_by_term.get(date, date + shift).isoformat()
+            for date in maturities if date
+        }
+        if dates:
+            due_date = fields.Date.to_date(max(dates.values()))
+        elif dates_by_term:
+            due_date = max(dates_by_term.values())
+        else:
+            due_date = (self.invoice_date_due or issue_date) + shift
+        return due_date, dates
+
+    def _fdc_sync(self, update_sync_date=True):
         self.ensure_one()
         self = self.sudo().with_context(active_test=False).with_company(self.company_id)
         # Serialize the creation, closing and reopening of records for this invoice.
         self.env.cr.execute("SELECT id FROM account_move WHERE id = %s FOR UPDATE", [self.id])
         self.invalidate_recordset()
-        self.fdc_sync_date = fields.Datetime.now()
+        if update_sync_date:
+            self.fdc_sync_date = fields.Datetime.now()
         collection = self.env["fdc.cobranza"]
         records = collection.search([("move_id", "=", self.id)])
         if self.state != "posted" or not self._fdc_accepted():
@@ -128,7 +154,9 @@ class AccountMove(models.Model):
         currency = self.currency_id
         residual = self.amount_residual
         today = fields.Date.context_today(self.with_context(tz="America/Lima"))
-        days = max(0, (today - self.invoice_date_due).days) if self.invoice_date_due else 0
+        reception = self.fdc_reception_ids[:1]
+        due = reception.due_date or self.invoice_date_due
+        days = max(0, (today - due).days) if due else 0
         notes = self.reversal_move_ids.filtered(lambda move: move.state == "posted" and move._fdc_accepted())
         note_ids = set(notes.ids)
         credited = sum(event["amount"] for event in application.values() if event["move"] in note_ids)

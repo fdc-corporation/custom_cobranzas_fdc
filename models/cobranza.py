@@ -3,6 +3,8 @@ from datetime import timedelta
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
 
+from .reception import RECEPTION_STATES
+
 
 class CobranzaStage(models.Model):
     _name = "fdc.cobranza.stage"
@@ -33,6 +35,11 @@ class Cobranza(models.Model):
     user_id = fields.Many2one("res.users", string="Responsable", index=True, tracking=True)
     invoice_date = fields.Date(related="move_id.invoice_date", string="Fecha de emisión")
     invoice_date_due = fields.Date(related="move_id.invoice_date_due", store=True, string="Vencimiento")
+    reception_state = fields.Selection(RECEPTION_STATES, compute="_compute_reception", compute_sudo=True, string="Recepción del cliente")
+    receipt_date = fields.Date(compute="_compute_reception", compute_sudo=True, string="Fecha de recepción")
+    confirmation_date = fields.Date(compute="_compute_reception", compute_sudo=True, string="Fecha de conformidad de factura")
+    reception_missing_documents = fields.Text(compute="_compute_reception", compute_sudo=True, string="Documentación pendiente")
+    collection_due_date = fields.Date(compute="_compute_reception", compute_sudo=True, string="Vencimiento de cobranza")
     payment_state = fields.Selection(related="move_id.payment_state", string="Estado del pago")
     stage_id = fields.Many2one("fdc.cobranza.stage", required=True, tracking=True, group_expand="_expand_stages", string="Etapa")
     active = fields.Boolean(default=True, string="Activo")
@@ -95,6 +102,84 @@ class Cobranza(models.Model):
     followup_count = fields.Integer(compute="_compute_management_counts", string="Gestiones")
     has_pending_activity = fields.Boolean(compute="_compute_pending_activity", compute_sudo=True, string="Actividad pendiente")
     invoice_state = fields.Selection(related="move_id.state", string="Estado de factura")
+
+    @api.depends("invoice_date_due", "move_id.fdc_reception_ids.state", "move_id.fdc_reception_ids.receipt_date",
+                 "move_id.fdc_reception_ids.confirmation_date", "move_id.fdc_reception_ids.missing_documents",
+                 "move_id.fdc_reception_ids.due_date")
+    def _compute_reception(self):
+        for collection in self:
+            reception = collection.move_id.fdc_reception_ids[:1]
+            collection.reception_state = reception.state or "red"
+            collection.receipt_date = reception.receipt_date
+            collection.confirmation_date = reception.confirmation_date
+            collection.reception_missing_documents = reception.missing_documents
+            collection.collection_due_date = reception.due_date or collection.invoice_date_due
+
+    def _check_reception_access(self):
+        self.ensure_one()
+        self.check_access("write")
+        if not self.is_current:
+            raise ValidationError(_("Edita la recepción desde la cobranza vigente de la factura."))
+
+    def action_reception(self):
+        self.ensure_one()
+        self._check_reception_access()
+        return {
+            "type": "ir.actions.act_window", "name": _("Recepción de factura"),
+            "res_model": "fdc.cobranza.reception.wizard", "view_mode": "form", "target": "new",
+            "context": {
+                "default_collection_id": self.id, "default_state": self.reception_state,
+                "default_receipt_date": self.receipt_date,
+                "default_confirmation_date": self.confirmation_date,
+                "default_missing_documents": self.reception_missing_documents,
+            },
+        }
+
+    def _save_reception(self, wizard):
+        self.ensure_one()
+        invoice = self.move_id.sudo()
+        self.env.cr.execute("SELECT id FROM account_move WHERE id = %s FOR UPDATE", [invoice.id])
+        self.invalidate_recordset(["is_current"])
+        self._check_reception_access()
+        reception = invoice.fdc_reception_ids[:1]
+        received = wizard.receipt_date if wizard.state == "green" else False
+        confirmation = wizard.confirmation_date if received else False
+        missing = wizard.missing_documents if wizard.state == "yellow" else False
+        due, installments = invoice._fdc_reception_schedule(received) if received else (False, {})
+        values = {
+            "state": wizard.state, "receipt_date": received, "confirmation_date": confirmation,
+            "missing_documents": missing, "due_date": due, "installment_dates": installments,
+        }
+        if reception and all((reception[key] or False) == (value or False) for key, value in values.items()):
+            return
+        previous_due = reception.due_date or self.invoice_date_due
+        new_due = due or self.invoice_date_due
+        if previous_due != new_due:
+            self.sudo().activity_ids.filtered(
+                lambda activity: activity.fdc_due_reminder_date and activity.fdc_due_reminder_date != new_due
+            ).unlink()
+            history = [key for key in self.reminder_history or [] if not key.startswith(("due:", "late:"))]
+            self.sudo().reminder_history = history
+        old_state = reception.state or "red"
+        old_receipt = reception.receipt_date
+        old_confirmation = reception.confirmation_date
+        old_missing = reception.missing_documents
+        if reception:
+            reception.write(values)
+        else:
+            reception.create(dict(values, move_id=invoice.id))
+        names = dict(RECEPTION_STATES)
+        self.message_post(body=_(
+            "Recepción del cliente: %(old_state)s → %(new_state)s. "
+            "Recepción: %(old_receipt)s → %(receipt)s. Conformidad: %(old_confirmation)s → %(confirmation)s. "
+            "Vencimiento de cobranza: %(due)s. Documentación pendiente: %(old_missing)s → %(missing)s.",
+            old_state=names[old_state], new_state=names[wizard.state],
+            old_receipt=old_receipt or _("Sin fecha"), receipt=received or _("Sin fecha"),
+            old_confirmation=old_confirmation or _("Sin fecha"), confirmation=confirmation or _("Sin fecha"),
+            due=due or self.invoice_date_due or _("Sin fecha"),
+            old_missing=old_missing or _("Ninguna"), missing=missing or _("Ninguna"),
+        ), subtype_xmlid="mail.mt_note")
+        invoice._fdc_sync(update_sync_date=False)
 
     def _linked_work_orders(self):
         # PMANT stores the invoice on the maintenance request.
@@ -295,7 +380,7 @@ class Cobranza(models.Model):
 
         horizon = today + timedelta(days=self.company_id.fdc_reminder_days)
         reminders = []
-        due = self.invoice_date_due
+        due = self.collection_due_date
         if due and due <= horizon:
             timing = "late" if due < today else "due"
             reminders.append((f"{timing}:{due}", _("Factura vencida") if timing == "late" else _("Factura próxima a vencer")))
@@ -310,8 +395,10 @@ class Cobranza(models.Model):
         history = set(self.reminder_history or [])
         for key, summary in reminders:
             if key not in history:
-                self.activity_schedule("mail.mail_activity_data_todo", date_deadline=today,
-                                       user_id=self.user_id.id, summary=summary)
+                self.activity_schedule(
+                    "mail.mail_activity_data_todo", date_deadline=today, user_id=self.user_id.id, summary=summary,
+                    fdc_due_reminder_date=due if key.startswith(("due:", "late:")) else False,
+                )
                 history.add(key)
         if history != set(self.reminder_history or []):
             self.reminder_history = sorted(history)

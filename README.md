@@ -20,6 +20,12 @@ El cron procesa cambios de EDI y conciliación y revisa periódicamente los regi
 
 Los recordatorios implementados son actividades internas opcionales. La sincronización conserva una sola cobranza vigente por factura y el historial de las cobranzas cerradas.
 
+## Recepción del cliente
+
+En el Kanban, pulsa el círculo de una cobranza vigente para cambiar su estado. Rojo indica que el registro en el cliente está pendiente. Amarillo permite anotar la documentación faltante. Verde requiere la fecha de recepción y admite una fecha de conformidad. La recepción sirve como base para recalcular los vencimientos de cobranza. Si no existe un término configurado, se conserva el plazo entre la emisión y el vencimiento original.
+
+El calendario se comparte entre las cobranzas de la misma factura. La etapa y los recordatorios usan el vencimiento final de cobranza, y el panel clasifica la antigüedad por cuota. Las fechas de la factura y de sus apuntes contables se conservan. Cuando varias reglas coinciden en la misma fecha original y Odoo las registra como una sola cuota, se usa la última fecha recalculada para esa cuota.
+
 ## Pruebas
 
 Ejecute Odoo contra una base de pruebas con `--test-tags=/custom_cobranzas_fdc --stop-after-init`. El conjunto comprueba la aceptación CDR, los traslados sucesivos, la reapertura por desconciliación, la regularización, los estados de retención y detracción y la importación de facturas pagadas mediante el asistente.

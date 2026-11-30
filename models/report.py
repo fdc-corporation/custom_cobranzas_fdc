@@ -131,7 +131,7 @@ class CobranzaDashboard(models.TransientModel):
                     months[period] += event["amount"]
             panel.monthly_series = [{"period": period, "amount": amount} for period, amount in months.items()]
             panel.amount_collected = months[current_month.isoformat()[:7]]
-            for line, bucket, days in panel._dashboard_installments(current, today):
+            for line, bucket, days, _due in panel._dashboard_installments(current, today):
                 balance = line.amount_residual_currency
                 panel.amount_due += balance
                 panel[bucket] += balance
@@ -157,14 +157,20 @@ class CobranzaDashboard(models.TransientModel):
         lines = current.sudo().move_id.line_ids.filtered(
             lambda line: line.account_id.account_type == "asset_receivable"
         )
+        schedules = {reception.move_id.id: reception.installment_dates or {}
+                     for reception in lines.move_id.fdc_reception_ids}
         for line in lines:
-            days = max(0, (today - line.date_maturity).days) if line.date_maturity else 0
+            due = line.date_maturity
+            if due:
+                revised = schedules.get(line.move_id.id, {}).get(due.isoformat())
+                due = fields.Date.to_date(revised) if revised else due
+            days = max(0, (today - due).days) if due else 0
             bucket = "amount_future"
             if days:
                 bucket = next((key for limit, key in (
                     (30, "bucket_30"), (60, "bucket_60"), (90, "bucket_90"), (120, "bucket_120"),
                 ) if days <= limit), "bucket_older")
-            yield line, bucket, days
+            yield line, bucket, days, due
 
     def _dashboard_payments(self, records, today):
         cutoff = today.isoformat()
@@ -241,12 +247,12 @@ class CobranzaDashboard(models.TransientModel):
             if key not in titles:
                 raise AccessError(_("Detalle de cobranzas desconocido."))
             by_move = {row.move_id.id: row.id for row in current}
-            for line, bucket, days in self._dashboard_installments(current, today):
+            for line, bucket, days, due in self._dashboard_installments(current, today):
                 amount = line.amount_residual_currency
                 matches = key == "amount_due" or key == bucket or (key == "amount_overdue" and days)
                 if matches and amount:
                     rows.append({"collection_id": by_move[line.move_id.id], "invoice": line.move_id.name,
-                                 "date": line.date_maturity, "days": days, "amount": amount})
+                                 "date": due, "days": days, "amount": amount})
             title = titles[key]
         details = self.env["fdc.cobranza.dashboard.detail"].create([
             dict(row, currency_id=self.currency_id.id) for row in rows

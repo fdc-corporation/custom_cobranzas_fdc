@@ -452,3 +452,29 @@
         border-color: #12878065;
     }
 }
+
+.o_fdc_collection_kanban {
+    .o_fdc_reception_dot_button {
+        display: inline-grid;
+        place-items: center;
+        padding: .25rem;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+
+        &:hover, &:focus-visible {
+            outline: 1px solid currentColor;
+        }
+    }
+
+    .o_fdc_reception_dot {
+        display: inline-block;
+        width: .85rem;
+        height: .85rem;
+        border-radius: 50%;
+
+        &.o_fdc_reception_red { background: #df5149; }
+        &.o_fdc_reception_yellow { background: #e9ad22; }
+        &.o_fdc_reception_green { background: #29a66e; }
+    }
+}

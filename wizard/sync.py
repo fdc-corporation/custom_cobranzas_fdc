@@ -38,7 +38,12 @@ class CobranzaSync(models.TransientModel):
             if self.payment_filter == "partial":
                 domain.append(("payment_state", "=", "partial"))
             if self.payment_filter == "overdue":
-                domain.append(("invoice_date_due", "<", fields.Date.to_string(fields.Date.context_today(self))))
+                today = fields.Date.to_string(fields.Date.context_today(self.with_context(tz="America/Lima")))
+                domain += [
+                    "|", ("fdc_reception_ids", "any", [("due_date", "<", today)]),
+                    "&", ("fdc_reception_ids", "not any", [("due_date", "!=", False)]),
+                    ("invoice_date_due", "<", today),
+                ]
         return invoices, domain
 
     def _reopen(self):
