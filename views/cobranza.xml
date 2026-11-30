@@ -191,7 +191,6 @@
                             <field name="reception_missing_documents" invisible="reception_state != 'yellow' or not reception_missing_documents"/>
                         </group>
                         <group name="fechas_recepcion" invisible="reception_state != 'green'">
-                            <field name="receipt_date"/>
                             <field name="confirmation_date" invisible="not confirmation_date"/>
                             <field name="collection_due_date"/>
                         </group>
@@ -465,8 +464,8 @@
                     <field name="missing_documents" invisible="state != 'yellow'"/>
                 </group>
                 <group name="fechas" string="Fechas de la cobranza" invisible="state != 'green'">
-                    <field name="receipt_date" required="state == 'green'"/>
-                    <field name="confirmation_date"/>
+                    <field name="confirmation_date" required="state == 'green'"/>
+                    <field name="payment_term_id" readonly="1" options="{'no_open': True}"/>
                     <field name="due_date" readonly="1"/>
                 </group>
                 <footer>

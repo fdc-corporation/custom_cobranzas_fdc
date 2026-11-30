@@ -9,7 +9,7 @@ class CobranzaDashboard(models.TransientModel):
     _description = "Panel de cobranzas"
 
     company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company, string="Compañía")
-    currency_id = fields.Many2one("res.currency", required=True, default=lambda self: self.env.company.currency_id, string="Moneda")
+    currency_id = fields.Many2one("res.currency", required=True, default=lambda self: self._dashboard_default_currency(self.env.company), string="Moneda")
     amount_due = fields.Monetary(compute="_compute_totals", string="Saldo por cobrar")
     amount_overdue = fields.Monetary(compute="_compute_totals", string="Deuda vencida")
     amount_future = fields.Monetary(compute="_compute_totals", string="Deuda por vencer")
@@ -43,6 +43,11 @@ class CobranzaDashboard(models.TransientModel):
     )
 
     @api.model
+    def _dashboard_default_currency(self, company):
+        usd = self.env.ref("base.USD")
+        return usd if usd.active else company.currency_id
+
+    @api.model
     def _dashboard_selection(self, company_id=False, currency_id=False):
         if not self.env.user.has_group("custom_cobranzas_fdc.group_supervisor"):
             raise AccessError(_("El panel requiere permisos de supervisor de cobranzas."))
@@ -50,7 +55,7 @@ class CobranzaDashboard(models.TransientModel):
         if company not in self.env.companies:
             raise AccessError(_("Seleccione una compañía autorizada."))
         currencies = self.env["res.currency"].search([], order="name") | company.currency_id
-        currency = self.env["res.currency"].browse(currency_id) if currency_id else company.currency_id
+        currency = self.env["res.currency"].browse(currency_id) if currency_id else self._dashboard_default_currency(company)
         if currency not in currencies:
             raise AccessError(_("Seleccione una moneda disponible."))
         return company, currency, currencies

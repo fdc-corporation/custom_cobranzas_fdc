@@ -1,6 +1,6 @@
 {
     "name": "Cobranzas FDCCORP",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "author": "FDCCORP",
     "license": "LGPL-3",
     "depends": ["account", "account_debit_note", "mail", "web", "l10n_pe_retencion"],

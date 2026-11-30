@@ -409,14 +409,14 @@ class TestCobranza(AccountTestInvoicingCommon):
             with self.assertRaises(ValidationError):
                 wizard_model.create({"state": "green"}).action_apply()
 
-            receipt = today - timedelta(days=15)
-            green = wizard_model.create({"state": "green", "receipt_date": receipt, "confirmation_date": today})
-            self.assertEqual(green.due_date, receipt + timedelta(days=30))
+            conformity = today - timedelta(days=15)
+            green = wizard_model.create({"state": "green", "confirmation_date": conformity})
+            self.assertEqual(green.payment_term_id, invoice.invoice_payment_term_id)
+            self.assertEqual(green.due_date, conformity + timedelta(days=30))
             green.action_apply()
             self.assertEqual(collection.reception_state, "green")
-            self.assertEqual(collection.receipt_date, receipt)
-            self.assertEqual(collection.confirmation_date, today)
-            self.assertEqual(collection.collection_due_date, receipt + timedelta(days=30))
+            self.assertEqual(collection.confirmation_date, conformity)
+            self.assertEqual(collection.collection_due_date, conformity + timedelta(days=30))
             self.assertFalse(collection.is_overdue)
 
             dashboard = self.env["fdc.cobranza.dashboard"].sudo().new({
@@ -426,10 +426,20 @@ class TestCobranza(AccountTestInvoicingCommon):
             self.assertEqual(dashboard.amount_future, 5000)
             self.assertEqual(dashboard.bucket_30, 5000)
 
-            green.receipt_date = today
+            green.confirmation_date = today
             green.action_apply()
             self.assertEqual(collection.collection_due_date, today + timedelta(days=30))
             self.assertEqual(invoice.invoice_date_due, original_due)
             self.assertEqual(receivable_lines.mapped("date_maturity"), original_maturities)
             self.assertEqual(invoice.fdc_sync_date, original_sync_date)
             self.assertEqual(invoice.amount_residual, 10000)
+
+    def test_panel_prefiere_dolares_como_moneda_inicial(self):
+        self.env.user.sudo().group_ids = [Command.link(self.env.ref("custom_cobranzas_fdc.group_supervisor").id)]
+        dashboard = self.env["fdc.cobranza.dashboard"].sudo()
+        usd = self.env.ref("base.USD").sudo()
+        usd.active = True
+        self.assertEqual(dashboard.get_dashboard_data()["currency_id"], usd.id)
+        other = self.env.ref("base.EUR").sudo()
+        other.active = True
+        self.assertEqual(dashboard.get_dashboard_data(currency_id=other.id)["currency_id"], other.id)

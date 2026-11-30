@@ -103,14 +103,14 @@ class AccountMove(models.Model):
                                              "move": entry.id, "date": str(entry.date)}
         return amounts
 
-    def _fdc_reception_schedule(self, receipt_date):
+    def _fdc_reception_schedule(self, confirmation_date):
         self.ensure_one()
         issue_date = self.invoice_date or self.date
-        shift = receipt_date - issue_date
+        shift = confirmation_date - issue_date
         dates_by_term = {}
         for term_line in self.invoice_payment_term_id.line_ids:
             original_date = term_line._get_due_date(issue_date)
-            new_date = term_line._get_due_date(receipt_date)
+            new_date = term_line._get_due_date(confirmation_date)
             dates_by_term[original_date] = max(dates_by_term.get(original_date, new_date), new_date)
         maturities = self.line_ids.filtered(
             lambda line: line.account_id.account_type == "asset_receivable"
